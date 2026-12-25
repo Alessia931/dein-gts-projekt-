@@ -1,62 +1,63 @@
 <!doctype html>
-<html lang="en">
+<html lang="de">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Project Registration | Northwood School</title>
-    <meta name="description" content="Choose your school projects for the 2026/27 school year." />
+    <title>Dein GTS Projekt</title>
+    <meta name="description" content="Entdecke GTS-Projekte und wähle deine Favoriten für das Schuljahr 2026/27." />
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <header class="site-header">
-      <a class="brand" href="#" aria-label="Northwood School home">
-        <span class="brand-mark" aria-hidden="true">N</span>
+      <a class="brand" href="#" aria-label="Dein GTS Projekt Startseite">
+        <span class="brand-mark" aria-hidden="true">G</span>
         <span>
-          <strong>Northwood</strong>
-          <small>School Projects</small>
+          <strong>Dein GTS Projekt</strong>
+          <small>Projekte entdecken</small>
         </span>
       </a>
-      <nav class="header-actions" aria-label="Account">
-        <a href="#projects">Browse projects</a>
-        <button class="avatar-button" type="button" aria-label="Open account menu">A</button>
+      <nav class="header-actions" aria-label="Navigation">
+        <a href="#projects">Projekte</a>
+        <a href="#lehrerbereich">Lehrer-Demo</a>
+        <span class="avatar-button" aria-hidden="true">G</span>
       </nav>
     </header>
 
     <main>
       <section class="hero">
         <div class="hero-copy">
-          <span class="eyebrow">2026 / 2027 Registration</span>
-          <h1>Find your <em>next adventure.</em></h1>
-          <p>Choose three projects you would love to join. We will do our best to place you in your first choice.</p>
-          <p class="demo-notice"><strong>Preview only:</strong> this page does not send registrations to the school. Do not enter a real password or personal information.</p>
+          <span class="eyebrow">Schuljahr 2026 / 2027</span>
+          <h1>Finde dein <em>neues Projekt.</em></h1>
+          <p>Entdecke die Angebote deiner GTS und wähle deine drei Favoriten. Wir versuchen, deinen Erstwunsch zu berücksichtigen.</p>
+          <p class="demo-notice"><strong>Demo:</strong> Anmeldungen werden nicht an die Schule gesendet. Bitte keine echten Passwörter oder persönlichen Daten eingeben.</p>
         </div>
-        <div class="year-card" aria-label="School year progress">
-          <span class="year-card-label">Registration closes</span>
-          <strong>September 18</strong>
+        <div class="year-card" aria-label="Anmeldezeitraum">
+          <span class="year-card-label">Anmeldung bis</span>
+          <strong>18. September</strong>
           <div class="year-card-progress">
             <span></span>
           </div>
-          <small>Applications open for 14 days</small>
+          <small>Anmeldung für 14 Tage geöffnet</small>
         </div>
       </section>
 
-      <section class="period-strip" aria-label="Project periods">
+      <section class="period-strip" aria-label="Projektzeiträume">
         <button class="period-card active" type="button" data-period="first">
           <span class="period-number">01</span>
           <span>
-            <small>First half</small>
-            <strong>September – January</strong>
+            <small>1. Halbjahr</small>
+            <strong>September – Januar</strong>
           </span>
-          <span class="status-pill">Open</span>
+          <span class="status-pill">Offen</span>
         </button>
         <button class="period-card" type="button" data-period="second">
           <span class="period-number">02</span>
           <span>
-            <small>Second half</small>
-            <strong>February – June</strong>
+            <small>2. Halbjahr</small>
+            <strong>Februar – Juni</strong>
           </span>
-          <span class="status-pill muted">Later</span>
+          <span class="status-pill muted">Später</span>
         </button>
       </section>
 
@@ -64,15 +65,15 @@
         <div class="catalog">
           <div class="catalog-heading">
             <div>
-              <span class="section-kicker">Choose a project</span>
-              <h2>Available projects</h2>
+              <span class="section-kicker">Projektangebote</span>
+              <h2>Finde dein Projekt</h2>
             </div>
-            <div class="grade-filter" role="group" aria-label="Filter by grade">
-              <button class="filter-button active" type="button" data-grade="all">All grades</button>
-              <button class="filter-button" type="button" data-grade="6">Grade 6</button>
-              <button class="filter-button" type="button" data-grade="7">Grade 7</button>
-              <button class="filter-button" type="button" data-grade="8">Grade 8</button>
-              <button class="filter-button" type="button" data-grade="9">Grade 9</button>
+            <div class="grade-filter" role="group" aria-label="Nach Klassenstufe filtern">
+              <button class="filter-button active" type="button" data-grade="all">Alle Klassen</button>
+              <button class="filter-button" type="button" data-grade="6">Klasse 6</button>
+              <button class="filter-button" type="button" data-grade="7">Klasse 7</button>
+              <button class="filter-button" type="button" data-grade="8">Klasse 8</button>
+              <button class="filter-button" type="button" data-grade="9">Klasse 9</button>
             </div>
           </div>
           <div class="project-grid" id="projectGrid"></div>
@@ -82,76 +83,89 @@
           <form id="registrationForm">
             <div class="panel-heading">
               <div>
-                <span class="section-kicker">Your choices</span>
-                <h2>Registration</h2>
+                <span class="section-kicker">Deine Auswahl</span>
+                <h2>Anmeldung</h2>
               </div>
               <span class="choice-count" id="choiceCount">0 / 3</span>
             </div>
 
             <div class="account-fields">
               <label>
-                <span>Email address</span>
+                <span>E-Mail-Adresse</span>
                 <input type="email" name="email" id="email" placeholder="name@school.edu" autocomplete="email" required />
               </label>
               <label>
-                <span>Password</span>
+                <span>Passwort (Demo)</span>
                 <div class="password-wrap">
-                  <input type="password" name="password" id="password" placeholder="At least 8 characters" autocomplete="new-password" minlength="8" required />
-                  <button type="button" id="passwordToggle" aria-label="Show password">Show</button>
+                  <input type="password" name="password" id="password" placeholder="Mindestens 8 Zeichen" autocomplete="new-password" minlength="8" required />
+                  <button type="button" id="passwordToggle" aria-label="Passwort anzeigen">Anzeigen</button>
                 </div>
               </label>
             </div>
 
             <div class="choice-fields">
               <label>
-                <span><b>1</b> First choice</span>
+                <span><b>1</b> 1. Wunsch</span>
                 <select name="choice1" id="choice1" required>
-                  <option value="">Select a project</option>
+                  <option value="">Projekt auswählen</option>
                 </select>
               </label>
               <label>
-                <span><b>2</b> Second choice</span>
+                <span><b>2</b> 2. Wunsch</span>
                 <select name="choice2" id="choice2" required>
-                  <option value="">Select a project</option>
+                  <option value="">Projekt auswählen</option>
                 </select>
               </label>
               <label>
-                <span><b>3</b> Third choice</span>
+                <span><b>3</b> 3. Wunsch</span>
                 <select name="choice3" id="choice3" required>
-                  <option value="">Select a project</option>
+                  <option value="">Projekt auswählen</option>
                 </select>
               </label>
             </div>
 
             <label class="message-field">
-              <span>Anything else we should know?</span>
-              <textarea name="note" id="note" rows="4" placeholder="Tell us about a project you missed last year or another preference…"></textarea>
+              <span>Gibt es noch etwas, das wir wissen sollten?</span>
+              <textarea name="note" id="note" rows="4" placeholder="Zum Beispiel: Bei welchem Projekt bist du letztes Jahr nicht zum Zug gekommen?"></textarea>
             </label>
 
             <div class="second-term" id="secondTerm">
               <label class="toggle-row">
                 <span>
-                  <strong>Second half preference</strong>
-                  <small>Choose now or decide later</small>
+                  <strong>Wunsch fürs 2. Halbjahr</strong>
+                  <small>Jetzt wählen oder später entscheiden</small>
                 </span>
                 <input type="checkbox" id="secondTermToggle" />
               </label>
-              <select name="secondChoice" id="secondChoice" aria-label="Second half project" disabled>
-                <option value="">Select a project for February–June</option>
+              <select name="secondChoice" id="secondChoice" aria-label="Projekt fürs zweite Halbjahr" disabled>
+                <option value="">Projekt für Februar–Juni auswählen</option>
               </select>
             </div>
 
-            <button class="submit-button" type="submit">Submit registration <span aria-hidden="true">→</span></button>
+            <button class="submit-button" type="submit">Demo-Anmeldung ansehen <span aria-hidden="true">→</span></button>
           </form>
         </aside>
+      </section>
+
+      <section class="teacher-section" id="lehrerbereich">
+        <div class="teacher-heading">
+          <div>
+            <span class="section-kicker">Für Lehrkräfte</span>
+            <h2>Projektwünsche im Überblick</h2>
+          </div>
+          <span class="demo-tag">Beispieldaten</span>
+        </div>
+        <p class="teacher-intro">So könnte eine Übersicht aussehen: Sie zeigt, wie viele Schüler*innen ein Projekt auf ihrer Wunschliste haben.</p>
+        <div class="teacher-grid" id="teacherGrid"></div>
+        <p class="teacher-notice">Dies ist eine Demo ohne Login und ohne echte Anmeldungen. Für echte Lehrkraft-Konten und gespeicherte Schülerwünsche wird ein sicherer Server benötigt.</p>
       </section>
     </main>
 
     <div class="toast" id="toast" role="status" aria-live="polite">
       <span class="toast-icon">✓</span>
       <div>
-        <strong>Preview complete</strong>
-        <small>This demo does not send your choices to the school.</small>
+        <strong>Demo-Auswahl vollständig</strong>
+        <small>Deine Auswahl wurde nicht an die Schule gesendet.</small>
       </div>
     </div>
 
