@@ -15,12 +15,15 @@ const choiceCount = document.querySelector("#choiceCount");
 const choiceSelects = ["choice1", "choice2", "choice3"].map(id => document.querySelector(`#${id}`));
 const secondChoice = document.querySelector("#secondChoice");
 const teacherGrid = document.querySelector("#teacherGrid");
+const teacherRoster = document.querySelector("#teacherRoster");
 const projectMedia = new Map();
 let activePreviewUrls = [];
-const sampleWishCounts = {
-  football: 24, robotics: 17, theater: 21, art: 15,
-  environment: 12, coding: 19, basketball: 22, music: 11, debate: 14
-};
+const demoStudents = [
+  { name: "Demo-Schüler*in 01", grade: 6, choices: ["football", "theater", "art"] },
+  { name: "Demo-Schüler*in 02", grade: 7, choices: ["football", "robotics", "music"] },
+  { name: "Demo-Schüler*in 03", grade: 8, choices: ["coding", "basketball", "theater"] },
+  { name: "Demo-Schüler*in 04", grade: 9, choices: ["robotics", "debate", "coding"] }
+];
 let activeGrade = "all";
 let activePeriod = "first";
 
@@ -94,11 +97,24 @@ function renderProjects() {
 }
 
 function renderTeacherSummary() {
+  const wishCounts = Object.fromEntries(projects.map(project => [project.id, 0]));
+  demoStudents.forEach(student => student.choices.forEach(projectId => {
+    wishCounts[projectId] += 1;
+  }));
+
   teacherGrid.innerHTML = projects.map(project => `
     <div class="teacher-stat">
       <span>${project.name}</span>
-      <strong>${sampleWishCounts[project.id]}</strong>
+      <strong>${wishCounts[project.id]}</strong>
     </div>
+  `).join("");
+
+  teacherRoster.innerHTML = demoStudents.map(student => `
+    <tr>
+      <td>${student.name}</td>
+      <td>${student.grade}</td>
+      ${student.choices.map(projectId => `<td>${projects.find(project => project.id === projectId).name}</td>`).join("")}
+    </tr>
   `).join("");
 }
 
@@ -191,14 +207,6 @@ choiceSelects.forEach(select => select.addEventListener("change", () => {
   updateChoiceCount();
 }));
 
-document.querySelector("#passwordToggle").addEventListener("click", event => {
-  const password = document.querySelector("#password");
-  const show = password.type === "password";
-  password.type = show ? "text" : "password";
-  event.currentTarget.textContent = show ? "Verbergen" : "Anzeigen";
-  event.currentTarget.setAttribute("aria-label", show ? "Passwort verbergen" : "Passwort anzeigen");
-});
-
 document.querySelector("#secondTermToggle").addEventListener("change", event => {
   secondChoice.disabled = !event.currentTarget.checked;
   if (event.currentTarget.checked) secondChoice.focus();
@@ -222,6 +230,18 @@ document.querySelector("#registrationForm").addEventListener("submit", event => 
   const toast = document.querySelector("#toast");
   toast.classList.add("show");
   setTimeout(() => toast.classList.remove("show"), 4000);
+});
+
+document.querySelectorAll("[data-role]").forEach(button => {
+  button.addEventListener("click", () => {
+    const isStudent = button.dataset.role === "student";
+    const destination = isStudent ? "#projects" : "#lehrerbereich";
+    const message = isStudent
+      ? "Schüler*innen-Demo geöffnet. Anmeldung und Auswahl werden nicht gespeichert."
+      : "Lehrkräfte-Demo geöffnet. Die angezeigten Schüler*innen und Wünsche sind frei erfunden.";
+    document.querySelector("#roleFeedback").textContent = message;
+    document.querySelector(destination).scrollIntoView({ behavior: "smooth", block: "start" });
+  });
 });
 
 populateAllChoices();

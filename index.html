@@ -42,6 +42,27 @@
         </div>
       </section>
 
+      <section class="role-entry" aria-labelledby="roleTitle">
+        <div>
+          <span class="section-kicker">Willkommen</span>
+          <h2 id="roleTitle">Ich bin …</h2>
+          <p>Wähle deinen Bereich. Dies ist eine Vorschau – die Anmeldung mit dem Schul-Microsoft-Konto ist noch nicht eingerichtet.</p>
+        </div>
+        <div class="role-options">
+          <button class="role-option" type="button" data-role="student">
+            <span class="role-icon" aria-hidden="true">🎒</span>
+            <span><strong>Schüler*in</strong><small>Projekte ansehen und Wünsche auswählen</small></span>
+            <span class="role-arrow" aria-hidden="true">→</span>
+          </button>
+          <button class="role-option" type="button" data-role="teacher">
+            <span class="role-icon" aria-hidden="true">📋</span>
+            <span><strong>Lehrkraft</strong><small>Beispielübersicht der Projektwünsche</small></span>
+            <span class="role-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+        <p class="role-feedback" id="roleFeedback" role="status" aria-live="polite"></p>
+      </section>
+
       <section class="period-strip" aria-label="Projektzeiträume">
         <button class="period-card active" type="button" data-period="first">
           <span class="period-number">01</span>
@@ -89,19 +110,7 @@
               <span class="choice-count" id="choiceCount">0 / 3</span>
             </div>
 
-            <div class="account-fields">
-              <label>
-                <span>E-Mail-Adresse</span>
-                <input type="email" name="email" id="email" placeholder="name@school.edu" autocomplete="email" required />
-              </label>
-              <label>
-                <span>Passwort (Demo)</span>
-                <div class="password-wrap">
-                  <input type="password" name="password" id="password" placeholder="Mindestens 8 Zeichen" autocomplete="new-password" minlength="8" required />
-                  <button type="button" id="passwordToggle" aria-label="Passwort anzeigen">Anzeigen</button>
-                </div>
-              </label>
-            </div>
+            <p class="login-notice">Der echte Microsoft-Schul-Login wird erst nach Freigabe durch die Schul-IT eingerichtet. Bitte keine Zugangsdaten eingeben.</p>
 
             <div class="choice-fields">
               <label>
@@ -155,9 +164,17 @@
           </div>
           <span class="demo-tag">Beispieldaten</span>
         </div>
-        <p class="teacher-intro">So könnte eine Übersicht aussehen: Sie zeigt, wie viele Schüler*innen ein Projekt auf ihrer Wunschliste haben.</p>
+        <p class="teacher-intro">Beispielansicht mit erfundenen Einträgen. Im echten Lehrerbereich wären hier die Projektwünsche der angemeldeten Schüler*innen sichtbar.</p>
         <div class="teacher-grid" id="teacherGrid"></div>
-        <p class="teacher-notice">Dies ist eine Demo ohne Login und ohne echte Anmeldungen. Für echte Lehrkraft-Konten und gespeicherte Schülerwünsche wird ein sicherer Server benötigt.</p>
+        <div class="teacher-table-wrap">
+          <table class="teacher-table">
+            <thead>
+              <tr><th>Demo-Schüler*in</th><th>Klasse</th><th>1. Wunsch</th><th>2. Wunsch</th><th>3. Wunsch</th></tr>
+            </thead>
+            <tbody id="teacherRoster"></tbody>
+          </table>
+        </div>
+        <p class="teacher-notice">Alle Namen und Wünsche hier sind frei erfunden. Diese öffentliche Demo hat keinen Login und speichert keine Anmeldung. Für echte Konten und Daten braucht es eine sichere Server-Anwendung und die Freigabe der Schul-IT für Microsoft 365.</p>
       </section>
     </main>
 

@@ -106,6 +106,20 @@ main { min-height: calc(100vh - 76px); }
 .hero-copy > p { max-width: 560px; margin: 0; color: var(--muted); font-size: 17px; line-height: 1.65; }
 .hero-copy > p.demo-notice { max-width: 650px; margin-top: 14px; padding: 11px 13px; border-left: 3px solid #bd7737; color: #694b2e; background: #fbefdc; font-size: 13px; line-height: 1.45; }
 
+.role-entry { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(0, 1.5fr); align-items: center; gap: 24px; padding: 28px 5vw; background: var(--paper); border-bottom: 1px solid var(--line); }
+.role-entry h2 { margin: 4px 0 6px; font-family: "Manrope", sans-serif; font-size: 27px; }
+.role-entry > div:first-child > p { max-width: 380px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.role-options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.role-option { display: grid; grid-template-columns: 44px 1fr 24px; align-items: center; gap: 11px; min-height: 78px; padding: 13px; text-align: left; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); background: #fff; transition: border-color .15s ease, transform .15s ease; }
+.role-option:hover, .role-option:focus-visible { transform: translateY(-2px); border-color: var(--green); }
+.role-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; background: #edf1e4; font-size: 21px; }
+.role-option strong, .role-option small { display: block; }
+.role-option strong { font-family: "Manrope", sans-serif; font-size: 15px; }
+.role-option small { margin-top: 4px; color: var(--muted); font-size: 11px; line-height: 1.4; }
+.role-arrow { color: var(--green); font-size: 20px; }
+.role-feedback { grid-column: 1 / -1; min-height: 0; margin: -12px 0 0; color: var(--green); font-size: 13px; font-weight: 700; }
+.role-feedback:empty { display: none; }
+
 .year-card {
   width: 280px;
   justify-self: end;
@@ -220,6 +234,7 @@ main { min-height: calc(100vh - 76px); }
 .selection-panel form { padding: 22px; }
 .panel-heading { display: flex; align-items: end; justify-content: space-between; margin-bottom: 18px; }
 .choice-count { margin-bottom: 2px; color: var(--green); font-size: 12px; font-weight: 800; }
+.login-notice { margin: -6px 0 14px; padding: 10px 11px; border-left: 3px solid #bd7737; color: #694b2e; background: #fbefdc; font-size: 11px; line-height: 1.5; }
 .account-fields, .choice-fields { display: grid; gap: 10px; }
 .account-fields { grid-template-columns: 1fr 1fr; margin-bottom: 14px; }
 .account-fields label, .choice-fields label, .message-field { display: grid; gap: 7px; color: var(--ink); font-size: 12px; font-weight: 700; }
@@ -284,6 +299,11 @@ main { min-height: calc(100vh - 76px); }
 .teacher-stat { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
 .teacher-stat strong { font-family: "Manrope", sans-serif; font-size: 20px; }
 .teacher-stat span { color: var(--muted); font-size: 13px; }
+.teacher-table-wrap { margin-top: 16px; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+.teacher-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12px; }
+.teacher-table th, .teacher-table td { padding: 11px 13px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.teacher-table th { color: var(--muted); background: #f8f7f1; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+.teacher-table tbody tr:last-child td { border-bottom: 0; }
 .teacher-notice { margin: 14px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
 
 @media (max-width: 1100px) {
@@ -300,6 +320,7 @@ main { min-height: calc(100vh - 76px); }
   .period-strip { grid-template-columns: 1fr; }
   .catalog-layout { grid-template-columns: 1fr; }
   .selection-panel { position: static; grid-row: 1; }
+  .role-entry { grid-template-columns: 1fr; }
   .catalog-heading { align-items: start; flex-direction: column; }
   .grade-filter { width: 100%; overflow-x: auto; }
   .header-actions { gap: 12px; }
@@ -309,6 +330,7 @@ main { min-height: calc(100vh - 76px); }
 @media (max-width: 560px) {
   .site-header, .hero, .catalog-layout { padding-left: 18px; padding-right: 18px; }
   .teacher-section { padding-left: 18px; padding-right: 18px; }
+  .role-entry { padding: 22px 18px; }
   .period-strip { padding-left: 18px; padding-right: 18px; }
   .hero { padding-top: 38px; padding-bottom: 38px; }
   .hero h1 { font-size: 48px; }
@@ -321,4 +343,5 @@ main { min-height: calc(100vh - 76px); }
   .header-actions { gap: 8px; }
   .header-actions a { font-size: 11px; }
   .teacher-grid { grid-template-columns: 1fr; }
+  .role-options { grid-template-columns: 1fr; }
 }
