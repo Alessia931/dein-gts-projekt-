@@ -122,10 +122,7 @@ function renderProjects() {
         <h3>${escapeHtml(project.name)}</h3>
         <p class="project-description">${escapeHtml(description)}</p>
         <button type="button" class="secondary-button project-select" data-select-project="${escapeHtml(project.id)}" ${!selected && selectedCount() >= 3 ? "disabled" : ""}>${selected ? "Auswahl entfernen" : "Als Wunsch wählen"}</button>
-  <div class="media-upload">
-  <input type="file" accept="image/*,video/*" multiple data-media-project="${escapeHtml(project.id)}" style="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none;"
-  <button type="button" class="secondary-button" onclick="this.previousElementSibling.click()">+ Foto/Video hinzufügen</button
-      </div>
+  <input type="file" accept="image/*,video/*" multiple data-media-project="${escapeHtml(project.id)}" style="margin-top:8px;font-size:0.9rem;" /
     </article>`;
   }).join("");
   visibleProjects.forEach((project) => {
