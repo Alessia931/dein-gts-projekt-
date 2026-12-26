@@ -51,6 +51,10 @@ alter table public.projekt_wuensche
   add column if not exists projekt_1_halbjahr_3 text,
   add column if not exists updated_at timestamptz not null default now();
 
+-- Test-mode submissions have no account, so allow multiple NULL user IDs.
+alter table public.projekt_wuensche
+  alter column user_id drop not null;
+
 create unique index if not exists projekt_wuensche_user_id_unique
   on public.projekt_wuensche (user_id);
 
@@ -78,6 +82,11 @@ create policy "Students can insert only their own preferences"
     and auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
   );
 
+drop policy if exists "Anonymous test submissions have no user id" on public.projekt_wuensche;
+create policy "Anonymous test submissions have no user id"
+  on public.projekt_wuensche for insert to anon
+  with check (user_id is null);
+
 drop policy if exists "Students can update only their own preferences" on public.projekt_wuensche;
 create policy "Students can update only their own preferences"
   on public.projekt_wuensche for update to authenticated
@@ -91,6 +100,9 @@ create policy "Students can update only their own preferences"
   );
 
 grant select on public.projects to anon, authenticated;
+revoke all on public.projekt_wuensche from public, anon;
+grant insert on public.projekt_wuensche to anon;
+revoke all on public.projekt_wuensche from authenticated;
 grant select, insert, update on public.projekt_wuensche to authenticated;
 
 create or replace function public.validate_wunsch_project_grades()
@@ -103,6 +115,24 @@ declare
   choice_id text;
   allowed_grades smallint[];
 begin
+  if new.schueler_name is null or char_length(trim(new.schueler_name)) = 0
+    or char_length(new.schueler_name) > 120
+    or new.klassenstufe is null
+    or new.projekt_1_halbjahr_1 is null
+    or new.projekt_1_halbjahr_2 is null
+    or new.projekt_1_halbjahr_3 is null then
+    raise exception 'Name, grade and all three first-half project choices are required';
+  end if;
+  if new.begruendung is not null and char_length(new.begruendung) > 1000 then
+    raise exception 'Reason must be 1000 characters or fewer';
+  end if;
+
+  if new.projekt_1_halbjahr_1 = new.projekt_1_halbjahr_2
+    or new.projekt_1_halbjahr_1 = new.projekt_1_halbjahr_3
+    or new.projekt_1_halbjahr_2 = new.projekt_1_halbjahr_3 then
+    raise exception 'First-half project choices must be different';
+  end if;
+
   foreach choice_id in array array[
     new.projekt_1_halbjahr_1,
     new.projekt_1_halbjahr_2,

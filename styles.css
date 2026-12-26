@@ -237,14 +237,15 @@ main { min-height: calc(100vh - 76px); }
 .choice-count { margin-bottom: 2px; color: var(--green); font-size: 12px; font-weight: 800; }
 .auth-card { margin: 0 0 14px; }
 .auth-card p { margin: 9px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.auth-card p.anonymous-warning { padding: 9px 10px; border-left: 3px solid #bd7737; color: #694b2e; background: #fbefdc; }
 .microsoft-button, .signout-button { width: 100%; min-height: 43px; border: 1px solid var(--green); border-radius: 8px; padding: 9px 12px; color: white; background: var(--green); font-size: 13px; font-weight: 800; }
 .microsoft-button:disabled { cursor: not-allowed; opacity: .55; }
 .signout-button { color: var(--green); background: transparent; }
 #preferenceFields { min-width: 0; margin: 0; padding: 0; border: 0; }
 #preferenceFields:disabled { opacity: .62; }
 .grade-select { display: grid; gap: 7px; margin-bottom: 14px; color: var(--ink); font-size: 12px; font-weight: 700; }
-.grade-select select { width: 100%; height: 44px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; color: var(--ink); background: white; }
-.grade-select select:focus { border-color: var(--green); outline: none; box-shadow: 0 0 0 3px rgba(49,93,66,.08); }
+.grade-select select, .grade-select input { width: 100%; height: 44px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; color: var(--ink); background: white; }
+.grade-select select:focus, .grade-select input:focus { border-color: var(--green); outline: none; box-shadow: 0 0 0 3px rgba(49,93,66,.08); }
 .login-notice { margin: -6px 0 14px; padding: 10px 11px; border-left: 3px solid #bd7737; color: #694b2e; background: #fbefdc; font-size: 11px; line-height: 1.5; }
 .account-fields, .choice-fields { display: grid; gap: 10px; }
 .account-fields { grid-template-columns: 1fr 1fr; margin-bottom: 14px; }

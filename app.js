@@ -21,6 +21,8 @@ const preferenceFields = document.querySelector("#preferenceFields");
 const authStatus = document.querySelector("#authStatus");
 const microsoftLogin = document.querySelector("#microsoftLogin");
 const signOutButton = document.querySelector("#signOut");
+const studentNameField = document.querySelector("#studentNameField");
+const studentName = document.querySelector("#studentName");
 const projectMedia = new Map();
 let activePreviewUrls = [];
 let supabaseClient = null;
@@ -47,7 +49,7 @@ function eligibleProjects() {
 }
 
 function visibleProjects() {
-  const available = currentSession && studentGrade.value
+  const available = studentGrade.value
     ? eligibleProjects()
     : projects;
   return activeGrade === "all"
@@ -63,7 +65,7 @@ function renderProjects() {
     const selected = selectedIds.includes(project.id);
     return `
       <article class="project-card ${selected ? "selected" : ""}" data-project="${project.id}">
-        <button class="select-project" type="button" aria-label="${selected ? "Entfernen" : "Hinzufügen"}: ${project.name}" data-select="${project.id}" ${!currentSession || !studentGrade.value ? "disabled" : ""}>
+        <button class="select-project" type="button" aria-label="${selected ? "Entfernen" : "Hinzufügen"}: ${project.name}" data-select="${project.id}" ${!supabaseClient || !studentGrade.value ? "disabled" : ""}>
           ${selected ? "✓" : "+"}
         </button>
         <div class="project-visual" style="--card-color:${project.color}; background:${project.color}">
@@ -243,8 +245,8 @@ document.querySelector("#secondTermToggle").addEventListener("change", event => 
 document.querySelector("#registrationForm").addEventListener("submit", event => {
   event.preventDefault();
   if (!event.currentTarget.reportValidity()) return;
-  if (!currentSession || !supabaseClient) {
-    authStatus.textContent = "Bitte melde dich zuerst mit deinem Microsoft-Schulkonto an.";
+  if (!supabaseClient) {
+    authStatus.textContent = "Die Datenbankverbindung ist nicht verfügbar. Bitte später erneut versuchen.";
     return;
   }
 
@@ -259,6 +261,11 @@ document.querySelector("#registrationForm").addEventListener("submit", event => 
     return;
   }
   const grade = Number(studentGrade.value);
+  if (!currentSession && !studentName.value.trim()) {
+    authStatus.textContent = "Bitte trage im Testmodus deinen Namen ein.";
+    studentName.focus();
+    return;
+  }
   if (!grade || choiceSelects.some(select => !projects.find(project => project.id === select.value)?.grades.includes(grade))) {
     authStatus.textContent = "Bitte wähle Projekte, die für deine Klassenstufe freigegeben sind.";
     return;
@@ -268,9 +275,11 @@ document.querySelector("#registrationForm").addEventListener("submit", event => 
 
 function setAuthState(session) {
   currentSession = session;
-  preferenceFields.disabled = !session;
+  preferenceFields.disabled = !supabaseClient;
   microsoftLogin.hidden = Boolean(session);
   signOutButton.hidden = !session;
+  studentNameField.hidden = Boolean(session);
+  studentName.required = !session;
   if (session) {
     authStatus.textContent = `Angemeldet als ${session.user.email || "Schulkonto"}. Deine Wünsche bleiben privat.`;
     void loadPreferences();
@@ -283,6 +292,9 @@ function setAuthState(session) {
     secondChoice.disabled = true;
     populateAllChoices();
     updateChoiceCount();
+    authStatus.textContent = supabaseClient
+      ? "Microsoft-Anmeldung ist optional. Testmodus: Einträge ohne Konto können später nicht selbst bearbeitet werden."
+      : "Datenbank nicht verbunden. Eine Anmeldung oder Übermittlung ist derzeit nicht möglich.";
   }
   renderProjects();
 }
@@ -317,30 +329,34 @@ async function loadPreferences() {
 
 async function savePreferences(values) {
   authStatus.textContent = "Deine Projektwünsche werden gespeichert …";
-  const user = currentSession.user;
-  const studentName = user.user_metadata?.full_name
-    || user.user_metadata?.name
-    || user.email;
-  const { error } = await supabaseClient
-    .from("projekt_wuensche")
-    .upsert({
-      user_id: user.id,
-      schueler_name: studentName,
-      klassenstufe: Number(studentGrade.value),
-      projekt_1_halbjahr_1: values[0],
-      projekt_1_halbjahr_2: values[1],
-      projekt_1_halbjahr_3: values[2],
-      begruendung: document.querySelector("#note").value.trim() || null,
-      projekt_2_halbjahr: document.querySelector("#secondTermToggle").checked ? secondChoice.value || null : null,
-      updated_at: new Date().toISOString()
-    }, { onConflict: "user_id" });
+  const user = currentSession?.user;
+  const payload = {
+    schueler_name: user
+      ? user.user_metadata?.full_name || user.user_metadata?.name || user.email
+      : studentName.value.trim(),
+    klassenstufe: Number(studentGrade.value),
+    projekt_1_halbjahr_1: values[0],
+    projekt_1_halbjahr_2: values[1],
+    projekt_1_halbjahr_3: values[2],
+    begruendung: document.querySelector("#note").value.trim() || null,
+    projekt_2_halbjahr: document.querySelector("#secondTermToggle").checked ? secondChoice.value || null : null,
+    updated_at: new Date().toISOString()
+  };
+  if (user) payload.user_id = user.id;
+
+  const query = supabaseClient.from("projekt_wuensche");
+  const { error } = user
+    ? await query.upsert(payload, { onConflict: "user_id" })
+    : await query.insert(payload);
 
   if (error) {
     authStatus.textContent = `Speichern fehlgeschlagen: ${error.message}`;
     return;
   }
 
-  authStatus.textContent = "Deine Projektwünsche wurden gespeichert. Andere Schüler*innen können sie nicht sehen.";
+  authStatus.textContent = user
+    ? "Deine Projektwünsche wurden gespeichert. Andere Schüler*innen können sie nicht sehen."
+    : "Deine Test-Anmeldung wurde gesendet. Du kannst sie ohne Konto später nicht selbst ändern.";
   const toast = document.querySelector("#toast");
   toast.classList.add("show");
   setTimeout(() => toast.classList.remove("show"), 4000);
@@ -398,6 +414,7 @@ const isGenericSupabaseHost = (() => {
 
 if (!window.supabase || !supabaseConfig?.url || !supabaseConfig?.publishableKey || isGenericSupabaseHost) {
   microsoftLogin.disabled = true;
+  preferenceFields.disabled = true;
   authStatus.textContent = isGenericSupabaseHost
     ? "Die angegebene URL ist die allgemeine Supabase-Adresse. Bitte trage unter Project Settings → API die Project URL deines Projekts ein, bevor du dich anmelden kannst."
     : "Microsoft-Anmeldung noch nicht verbunden. Die Schul-IT muss zuerst Supabase konfigurieren; es werden keine Daten gespeichert.";
@@ -406,6 +423,7 @@ if (!window.supabase || !supabaseConfig?.url || !supabaseConfig?.publishableKey 
   supabaseClient.auth.getSession().then(({ data, error }) => {
     if (error) {
       authStatus.textContent = `Anmeldestatus konnte nicht geladen werden: ${error.message}`;
+      setAuthState(null);
       return;
     }
     setAuthState(data.session);

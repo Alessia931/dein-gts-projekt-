@@ -113,10 +113,15 @@
                 <div class="auth-card">
                   <button class="microsoft-button" id="microsoftLogin" type="button">Mit Microsoft-Schulkonto anmelden</button>
                   <button class="signout-button" id="signOut" type="button" hidden>Abmelden</button>
-                  <p id="authStatus" role="status" aria-live="polite">Zum Speichern deiner Wünsche musst du dich mit deinem Microsoft-Schulkonto anmelden.</p>
+                  <p id="authStatus" role="status" aria-live="polite">Microsoft-Anmeldung ist optional. Im Testmodus kannst du auch ohne Konto absenden.</p>
+                  <p class="anonymous-warning">Ohne Anmeldung wird dein Name mit den Wünschen gespeichert. Verwende im Testmodus nur Testdaten. Anonyme Testeinträge können später nicht selbst bearbeitet werden.</p>
                 </div>
 
                 <fieldset id="preferenceFields" disabled>
+                <label class="grade-select student-name-field" id="studentNameField">
+                  <span>Dein Name (Testmodus)</span>
+                  <input type="text" id="studentName" name="studentName" maxlength="120" autocomplete="name" placeholder="Vor- und Nachname" required />
+                </label>
                 <label class="grade-select">
                   <span>Deine Klassenstufe</span>
                   <select name="studentGrade" id="studentGrade" required>
