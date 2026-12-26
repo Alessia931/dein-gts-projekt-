@@ -47,9 +47,12 @@ function eligibleProjects() {
 }
 
 function visibleProjects() {
+  const available = currentSession && studentGrade.value
+    ? eligibleProjects()
+    : projects;
   return activeGrade === "all"
-    ? projects
-    : projects.filter(project => project.grades.includes(Number(activeGrade)));
+    ? available
+    : available.filter(project => project.grades.includes(Number(activeGrade)));
 }
 
 function renderProjects() {
@@ -318,6 +321,7 @@ async function savePreferences(values) {
     .from("project_preferences")
     .upsert({
       user_id: currentSession.user.id,
+      student_grade: Number(studentGrade.value),
       first_choice: values[0],
       second_choice: values[1],
       third_choice: values[2],

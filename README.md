@@ -23,13 +23,17 @@ bleibt die Anmeldung deaktiviert.
    (RLS) ein. Schüler können ausschließlich den eigenen Datensatz lesen oder
    ändern; es gibt keine Richtlinie zum Lesen fremder Schülerwünsche. Die
    Richtlinien lassen nur Anmeldungen über den Microsoft/Azure-Provider zu.
+   Die Klassenstufe wird in diesem Grundgerüst vom Schülerformular übermittelt.
+   Vor einem echten Schulbetrieb muss die Schul-IT Klassenstufen aus einer
+   geprüften Schülerliste serverseitig zuordnen; Browser-Eingaben allein sind
+   dafür keine verlässliche Berechtigungsquelle.
 4. In `supabase-config.js` die Supabase Project URL und den **publishable**
    (anon) key aus den Supabase-Projekteinstellungen eintragen. Diese Werte
    werden im Browser verwendet. **Niemals** den `service_role`-Key oder ein
    Microsoft-App-Secret in diese Datei oder ins Repository schreiben.
 5. Erst nach Freigabe und Prüfung durch die Schul-IT veröffentlichen und mit
-   einem Test-Schülerkonto Anmeldung, Speichern, erneutes Laden und den Zugriff
-   auf fremde Einträge testen.
+   Testkonten Anmeldung, Speichern, erneutes Laden und den Zugriff auf fremde
+   Einträge testen.
 
 Die echte Lehreransicht für gespeicherte Schülerwünsche ist absichtlich nicht
 freigeschaltet. Schule und IT müssen erst festlegen, wie Lehrkräfte zuverlässig
