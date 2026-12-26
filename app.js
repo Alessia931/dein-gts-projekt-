@@ -290,8 +290,8 @@ function setAuthState(session) {
 async function loadPreferences() {
   const userId = currentSession.user.id;
   const { data, error } = await supabaseClient
-    .from("project_preferences")
-    .select("student_grade, first_choice, second_choice, third_choice, note, second_term_choice")
+    .from("projekt_wuensche")
+    .select("klassenstufe, projekt_1_halbjahr_1, projekt_1_halbjahr_2, projekt_1_halbjahr_3, begruendung, projekt_2_halbjahr")
     .eq("user_id", userId)
     .maybeSingle();
 
@@ -302,14 +302,14 @@ async function loadPreferences() {
   }
   if (!data) return;
 
-  studentGrade.value = String(data.student_grade);
+  studentGrade.value = String(data.klassenstufe);
   populateAllChoices();
-  choiceSelects[0].value = data.first_choice;
-  choiceSelects[1].value = data.second_choice;
-  choiceSelects[2].value = data.third_choice;
-  document.querySelector("#note").value = data.note || "";
-  secondChoice.value = data.second_term_choice || "";
-  const hasSecondChoice = Boolean(data.second_term_choice);
+  choiceSelects[0].value = data.projekt_1_halbjahr_1;
+  choiceSelects[1].value = data.projekt_1_halbjahr_2;
+  choiceSelects[2].value = data.projekt_1_halbjahr_3;
+  document.querySelector("#note").value = data.begruendung || "";
+  secondChoice.value = data.projekt_2_halbjahr || "";
+  const hasSecondChoice = Boolean(data.projekt_2_halbjahr);
   document.querySelector("#secondTermToggle").checked = hasSecondChoice;
   secondChoice.disabled = !hasSecondChoice;
   updateChoiceCount();
@@ -317,16 +317,21 @@ async function loadPreferences() {
 
 async function savePreferences(values) {
   authStatus.textContent = "Deine Projektwünsche werden gespeichert …";
+  const user = currentSession.user;
+  const studentName = user.user_metadata?.full_name
+    || user.user_metadata?.name
+    || user.email;
   const { error } = await supabaseClient
-    .from("project_preferences")
+    .from("projekt_wuensche")
     .upsert({
-      user_id: currentSession.user.id,
-      student_grade: Number(studentGrade.value),
-      first_choice: values[0],
-      second_choice: values[1],
-      third_choice: values[2],
-      note: document.querySelector("#note").value.trim() || null,
-      second_term_choice: document.querySelector("#secondTermToggle").checked ? secondChoice.value || null : null,
+      user_id: user.id,
+      schueler_name: studentName,
+      klassenstufe: Number(studentGrade.value),
+      projekt_1_halbjahr_1: values[0],
+      projekt_1_halbjahr_2: values[1],
+      projekt_1_halbjahr_3: values[2],
+      begruendung: document.querySelector("#note").value.trim() || null,
+      projekt_2_halbjahr: document.querySelector("#secondTermToggle").checked ? secondChoice.value || null : null,
       updated_at: new Date().toISOString()
     }, { onConflict: "user_id" });
 
@@ -383,9 +388,19 @@ renderProjects();
 renderTeacherSummary();
 
 const supabaseConfig = window.GTS_SUPABASE_CONFIG;
-if (!window.supabase || !supabaseConfig?.url || !supabaseConfig?.publishableKey) {
+const isGenericSupabaseHost = (() => {
+  try {
+    return new URL(supabaseConfig?.url).hostname === "supabase.co";
+  } catch {
+    return true;
+  }
+})();
+
+if (!window.supabase || !supabaseConfig?.url || !supabaseConfig?.publishableKey || isGenericSupabaseHost) {
   microsoftLogin.disabled = true;
-  authStatus.textContent = "Microsoft-Anmeldung noch nicht verbunden. Die Schul-IT muss zuerst Supabase konfigurieren; es werden keine Daten gespeichert.";
+  authStatus.textContent = isGenericSupabaseHost
+    ? "Die angegebene URL ist die allgemeine Supabase-Adresse. Bitte trage unter Project Settings → API die Project URL deines Projekts ein, bevor du dich anmelden kannst."
+    : "Microsoft-Anmeldung noch nicht verbunden. Die Schul-IT muss zuerst Supabase konfigurieren; es werden keine Daten gespeichert.";
 } else {
   supabaseClient = window.supabase.createClient(supabaseConfig.url, supabaseConfig.publishableKey);
   supabaseClient.auth.getSession().then(({ data, error }) => {

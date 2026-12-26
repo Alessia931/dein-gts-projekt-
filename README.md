@@ -4,9 +4,12 @@ Eine statische Vorschau-Seite für GTS-Projektangebote und Schülerwünsche.
 
 ## Einrichtung: Supabase und Microsoft-Schulkonten
 
-Die Seite kann Schülerwünsche in Supabase speichern, sobald die Schul-IT
-Microsoft-Anmeldung freigibt und ein Supabase-Projekt eingerichtet ist. Bis dahin
-bleibt die Anmeldung deaktiviert.
+Die Schüler*innen-Anmeldung verwendet Supabase Azure OAuth. Sie speichert
+Schülername (Microsoft-Profil, ersatzweise E-Mail), Klassenstufe, drei
+Erstwünsche, Begründung und den Wunsch fürs zweite Halbjahr. Die Tabelle
+`projekt_wuensche` enthält dafür zusätzlich `user_id`, `klassenstufe`, die drei
+Erstwunsch-Spalten und `updated_at`. Row Level Security beschränkt jeden
+Datensatz auf das angemeldete Azure-Konto.
 
 1. Die Schul-IT erstellt ein Supabase-Projekt und richtet unter
    **Authentication → Providers → Azure** die Microsoft-Anmeldung ein. Die
@@ -19,7 +22,7 @@ bleibt die Anmeldung deaktiviert.
    Redirect-URL auf
    `https://alessia931.github.io/school-project-registration/` setzen.
 3. `supabase/schema.sql` einmal im Supabase SQL Editor ausführen. Das richtet
-   den Projektkatalog, die Tabelle für Schülerwünsche und Row Level Security
+   den Projektkatalog, die Tabelle `projekt_wuensche` und Row Level Security
    (RLS) ein. Schüler können ausschließlich den eigenen Datensatz lesen oder
    ändern; es gibt keine Richtlinie zum Lesen fremder Schülerwünsche. Die
    Richtlinien lassen nur Anmeldungen über den Microsoft/Azure-Provider zu.
@@ -27,10 +30,14 @@ bleibt die Anmeldung deaktiviert.
    Vor einem echten Schulbetrieb muss die Schul-IT Klassenstufen aus einer
    geprüften Schülerliste serverseitig zuordnen; Browser-Eingaben allein sind
    dafür keine verlässliche Berechtigungsquelle.
-4. In `supabase-config.js` die Supabase Project URL und den **publishable**
-   (anon) key aus den Supabase-Projekteinstellungen eintragen. Diese Werte
-   werden im Browser verwendet. **Niemals** den `service_role`-Key oder ein
-   Microsoft-App-Secret in diese Datei oder ins Repository schreiben.
+4. `supabase-config.js` enthält die angegebene Projekt-URL und den
+   **publishable** key. Prüfe im Supabase-Dashboard unter **Project Settings →
+   API**, dass diese Projekt-URL genau zu diesem Projekt gehört. Supabase URLs
+   haben normalerweise das Format `https://<project-ref>.supabase.co`; falls
+   `https://supabase.co` nur die allgemeine Website ist, ersetze sie durch die
+   dort angezeigte Project URL. Publishable keys werden im Browser verwendet;
+   **niemals** den `service_role`-Key oder ein Microsoft-App-Secret in die
+   Website oder ins Repository schreiben.
 5. Erst nach Freigabe und Prüfung durch die Schul-IT veröffentlichen und mit
    Testkonten Anmeldung, Speichern, erneutes Laden und den Zugriff auf fremde
    Einträge testen.

@@ -1,4 +1,7 @@
--- Run in the Supabase SQL Editor. This is safe to re-run.
+-- Run in the Supabase SQL Editor. Safe for a new table or a legacy
+-- projekt_wuensche table with schueler_name, begruendung and
+-- projekt_2_halbjahr columns.
+
 create table if not exists public.projects (
   id text primary key,
   name text not null,
@@ -20,48 +23,64 @@ on conflict (id) do update set
   name = excluded.name,
   grades = excluded.grades;
 
-create table if not exists public.project_preferences (
-  user_id uuid primary key references auth.users (id) on delete cascade,
-  student_grade smallint not null check (student_grade between 6 and 9),
-  first_choice text not null references public.projects (id),
-  second_choice text not null references public.projects (id),
-  third_choice text not null references public.projects (id),
-  second_term_choice text references public.projects (id),
-  note text check (note is null or char_length(note) <= 1000),
+create table if not exists public.projekt_wuensche (
+  user_id uuid references auth.users (id) on delete cascade,
+  schueler_name text not null,
+  klassenstufe smallint not null check (klassenstufe between 6 and 9),
+  projekt_1_halbjahr_1 text not null references public.projects (id),
+  projekt_1_halbjahr_2 text not null references public.projects (id),
+  projekt_1_halbjahr_3 text not null references public.projects (id),
+  begruendung text check (begruendung is null or char_length(begruendung) <= 1000),
+  projekt_2_halbjahr text references public.projects (id),
   updated_at timestamptz not null default now(),
-  constraint project_preferences_choices_distinct
-    check (first_choice <> second_choice
-      and first_choice <> third_choice
-      and second_choice <> third_choice)
+  constraint projekt_wuensche_distinct_first_choices
+    check (
+      projekt_1_halbjahr_1 <> projekt_1_halbjahr_2
+      and projekt_1_halbjahr_1 <> projekt_1_halbjahr_3
+      and projekt_1_halbjahr_2 <> projekt_1_halbjahr_3
+    )
 );
 
+-- Add columns when the school already created a table with the three
+-- requested fields. Legacy rows without user_id remain inaccessible.
+alter table public.projekt_wuensche
+  add column if not exists user_id uuid references auth.users (id) on delete cascade,
+  add column if not exists klassenstufe smallint,
+  add column if not exists projekt_1_halbjahr_1 text,
+  add column if not exists projekt_1_halbjahr_2 text,
+  add column if not exists projekt_1_halbjahr_3 text,
+  add column if not exists updated_at timestamptz not null default now();
+
+create unique index if not exists projekt_wuensche_user_id_unique
+  on public.projekt_wuensche (user_id);
+
 alter table public.projects enable row level security;
-alter table public.project_preferences enable row level security;
+alter table public.projekt_wuensche enable row level security;
 
 drop policy if exists "Anyone can read active project listings" on public.projects;
 create policy "Anyone can read active project listings"
   on public.projects for select
   using (is_active);
 
-drop policy if exists "Students can read only their own preferences" on public.project_preferences;
+drop policy if exists "Students can read only their own preferences" on public.projekt_wuensche;
 create policy "Students can read only their own preferences"
-  on public.project_preferences for select to authenticated
+  on public.projekt_wuensche for select to authenticated
   using (
     auth.uid() = user_id
     and auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
   );
 
-drop policy if exists "Students can save only their own preferences" on public.project_preferences;
-create policy "Students can save only their own preferences"
-  on public.project_preferences for insert to authenticated
+drop policy if exists "Students can insert only their own preferences" on public.projekt_wuensche;
+create policy "Students can insert only their own preferences"
+  on public.projekt_wuensche for insert to authenticated
   with check (
     auth.uid() = user_id
     and auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
   );
 
-drop policy if exists "Students can update only their own preferences" on public.project_preferences;
+drop policy if exists "Students can update only their own preferences" on public.projekt_wuensche;
 create policy "Students can update only their own preferences"
-  on public.project_preferences for update to authenticated
+  on public.projekt_wuensche for update to authenticated
   using (
     auth.uid() = user_id
     and auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
@@ -72,9 +91,9 @@ create policy "Students can update only their own preferences"
   );
 
 grant select on public.projects to anon, authenticated;
-grant select, insert, update on public.project_preferences to authenticated;
+grant select, insert, update on public.projekt_wuensche to authenticated;
 
-create or replace function public.validate_preference_project_grades()
+create or replace function public.validate_wunsch_project_grades()
 returns trigger
 language plpgsql
 security invoker
@@ -85,10 +104,10 @@ declare
   allowed_grades smallint[];
 begin
   foreach choice_id in array array[
-    new.first_choice,
-    new.second_choice,
-    new.third_choice,
-    new.second_term_choice
+    new.projekt_1_halbjahr_1,
+    new.projekt_1_halbjahr_2,
+    new.projekt_1_halbjahr_3,
+    new.projekt_2_halbjahr
   ] loop
     if choice_id is null then
       continue;
@@ -96,7 +115,7 @@ begin
     select grades into allowed_grades
       from public.projects
       where id = choice_id and is_active;
-    if allowed_grades is null or not (new.student_grade = any(allowed_grades)) then
+    if allowed_grades is null or not (new.klassenstufe = any(allowed_grades)) then
       raise exception 'Selected project is not available for this grade';
     end if;
   end loop;
@@ -104,8 +123,8 @@ begin
 end;
 $$;
 
-drop trigger if exists validate_preference_project_grades
-  on public.project_preferences;
-create trigger validate_preference_project_grades
-  before insert or update on public.project_preferences
-  for each row execute function public.validate_preference_project_grades();
+drop trigger if exists validate_wunsch_project_grades
+  on public.projekt_wuensche;
+create trigger validate_wunsch_project_grades
+  before insert or update on public.projekt_wuensche
+  for each row execute function public.validate_wunsch_project_grades();
