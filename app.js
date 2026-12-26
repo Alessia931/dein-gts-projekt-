@@ -274,9 +274,9 @@ async function signIn() {
     return;
   }
   const { error } = await supabaseClient.auth.signInWithOAuth({
-    provider: "azure",
-    options: { scopes: "email", redirectTo: window.location.href.split("#")[0] }
-  });
+  provider: "azure",
+  options: { scopes: "email", redirectTo: window.location.href.split("#")[0] }
+});
   if (error) setMessage(elements.registrationMessage, `Anmeldung fehlgeschlagen: ${error.message}`, "error");
 }
 
