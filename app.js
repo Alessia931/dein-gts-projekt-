@@ -273,10 +273,10 @@ async function signIn() {
     setMessage(elements.registrationMessage, "Die Supabase-Konfiguration fehlt.", "error");
     return;
   }
-  const { error } = await supabaseClient.auth.signInWithOAuth({
-  provider: "azure",
-  options: { scopes: "email", redirectTo: window.location.href.split("#")[0] }
-});
+  const email = prompt("Lehrer E-Mail-Adresse:");
+const password = prompt("Passwort:");
+if (!email || !password) return;
+const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
   if (error) setMessage(elements.registrationMessage, `Anmeldung fehlgeschlagen: ${error.message}`, "error");
 }
 
