@@ -222,7 +222,16 @@
           <div class="teacher-project-grid" id="teacherProjectList"></div>
           <div class="teacher-heading subsection-heading"><h3>Projektvorschläge zur Freigabe</h3></div>
           <div class="teacher-proposals" id="proposalList"></div>
-          <div class="teacher-heading subsection-heading"><h3>Schülerwünsche &amp; Zuteilungen</h3></div>
+          <div class="teacher-heading subsection-heading"><h3>Wahl-Übersicht</h3></div>
+          <div class="election-overview" id="electionOverview" aria-live="polite"></div>
+          <div class="teacher-heading subsection-heading roster-heading">
+            <h3>Schülerwünsche &amp; Zuteilungen</h3>
+            <div class="roster-actions">
+              <button class="secondary-button" id="automaticAssignment" type="button">Automatische Zuteilung</button>
+              <button class="secondary-button" id="exportAllCsv" type="button">Als CSV/Excel exportieren</button>
+            </div>
+          </div>
+          <p class="form-message" id="automaticAssignmentMessage" role="status" aria-live="polite"></p>
           <div class="teacher-table-wrap" id="assignmentTable"></div>
           <p class="form-message" id="assignmentMessage" role="status" aria-live="polite"></p>
         </div>

@@ -42,6 +42,11 @@ geschützten Dashboard.
 - Lehrkräfte können Projekte anlegen, aktivieren/deaktivieren, Kapazitäten
   bearbeiten, Vorschläge freigeben oder ablehnen, Wünsche je Halbjahr ansehen,
   Teilnehmende zuteilen und Projektlisten als CSV herunterladen.
+- Die automatische Zuteilung berücksichtigt Erst-, Zweit- und Drittwünsche
+  nacheinander, hält die Kapazität ein und lässt bestehende manuelle Zuteilungen
+  unangetastet. Weitere manuelle Änderungen bleiben möglich. CSV-Exporte sind
+  Excel-kompatibel und enthalten Teilnehmerlisten je Projekt sowie eine nach
+  Klassenstufe sortierte Gesamtliste; das Dashboard zeigt Wahlzahlen nach Klasse.
 - Zuteilungen und Kapazitätsgrenzen werden auch in der Datenbank geprüft, um
   unberechtigte Änderungen und Überbelegung zu verhindern.
 - Fotos und Videos, die über die Projektkarten ausgewählt werden, sind nur

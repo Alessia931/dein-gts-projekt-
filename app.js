@@ -17,7 +17,8 @@ const state = {
   teacherProjects: [],
   session: null,
   isTeacher: false,
-  loadingProjects: false
+  loadingProjects: false,
+  automaticAssignmentRunning: false
 };
 let teacherRequestId = 0;
 
@@ -45,6 +46,10 @@ const elements = {
   proposalList: document.querySelector("#proposalList"),
   assignmentTable: document.querySelector("#assignmentTable"),
   assignmentMessage: document.querySelector("#assignmentMessage"),
+  automaticAssignmentButton: document.querySelector("#automaticAssignment"),
+  automaticAssignmentMessage: document.querySelector("#automaticAssignmentMessage"),
+  exportAllButton: document.querySelector("#exportAllCsv"),
+  electionOverview: document.querySelector("#electionOverview"),
   proposalForm: document.querySelector("#projectProposalForm"),
   proposalMessage: document.querySelector("#proposalMessage")
 };
@@ -357,6 +362,27 @@ function renderTeacherProjects() {
   }
 }
 
+function renderElectionOverview() {
+  if (!elements.electionOverview) return;
+  const byGrade = new Map([5, 6, 7, 8].map((grade) => [grade, 0]));
+  state.submissions.forEach((submission) => {
+    const grade = Number(submission.klassenstufe);
+    if (byGrade.has(grade)) byGrade.set(grade, byGrade.get(grade) + 1);
+  });
+  const total = state.submissions.length;
+  const assigned = state.submissions.filter((submission) => submission.zugeteiltes_projekt).length;
+  elements.electionOverview.innerHTML = `
+    <article class="election-stat election-stat-total">
+      <strong>${total}</strong><span>Wahlzettel eingegangen</span>
+      <small>${assigned} bereits zugeteilt · ${total - assigned} noch offen</small>
+    </article>
+    ${[...byGrade].map(([grade, count]) => `
+      <article class="election-stat">
+        <strong>${count}</strong><span>Klasse ${grade}</span>
+      </article>
+    `).join("")}`;
+}
+
 function renderAssignments() {
   if (!elements.assignmentTable) return;
   const rows = state.submissions;
@@ -381,7 +407,7 @@ function renderAssignments() {
 }
 
 async function loadTeacherDashboard() {
-  if (!state.isTeacher || !supabaseClient) return;
+  if (!state.isTeacher || !supabaseClient) return false;
   const semester = Number(elements.teacherSemester?.value || state.semester);
   const requestId = ++teacherRequestId;
   setMessage(elements.teacherStatus, "Lehrerdaten werden geladen …");
@@ -395,10 +421,11 @@ async function loadTeacherDashboard() {
     state.semester = semester;
     state.teacherProjects = [];
     state.submissions = [];
+    renderElectionOverview();
     renderTeacherProjects();
     renderAssignments();
     setMessage(elements.teacherStatus, `Lehrerdaten konnten nicht geladen werden: ${error.message}`, "error");
-    return;
+    return false;
   }
   state.teacherProjects = projectsResult.data || [];
   state.submissions = submissionsResult.data || [];
@@ -412,9 +439,11 @@ async function loadTeacherDashboard() {
   if (projectSemesterField) projectSemesterField.value = String(semester);
   await fetchStudentProjects();
   await loadStudentPreferences();
+  renderElectionOverview();
   renderTeacherProjects();
   renderAssignments();
   setMessage(elements.teacherStatus, `Daten für das ${semester}. Halbjahr geladen.`, "success");
+  return true;
 }
 
 async function createProject(event) {
@@ -542,15 +571,145 @@ function downloadProjectCsv(projectId) {
     ["Name", "Klassenstufe", "Halbjahr"],
     ...rows.map((row) => [row.schueler_name || "", row.klassenstufe || "", row.halbjahr])
   ].map((row) => row.map(quote).join(";")).join("\r\n");
+  const projectFileName = (project?.name || "projekt").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  downloadCsv(csv, `${projectFileName}-halbjahr-${state.semester}.csv`);
+}
+
+function buildAutomaticAssignments(submissions, projects) {
+  const projectById = new Map(projects
+    .filter((project) => project.status === "approved" && project.is_active)
+    .map((project) => [project.id, project]));
+  const remainingCapacity = new Map([...projectById].map(([id, project]) => [
+    id,
+    Math.max(0, Number(project.max_capacity) - submissions.filter((row) => row.zugeteiltes_projekt === id).length)
+  ]));
+  const assignments = [];
+  let remaining = submissions.filter((row) => !row.zugeteiltes_projekt);
+
+  for (let rank = 0; rank < 3; rank += 1) {
+    for (let index = remaining.length - 1; index > 0; index -= 1) {
+      const swapIndex = Math.floor(Math.random() * (index + 1));
+      [remaining[index], remaining[swapIndex]] = [remaining[swapIndex], remaining[index]];
+    }
+    const stillUnassigned = [];
+    for (const submission of remaining) {
+      const choice = [
+        submission.projekt_1_halbjahr_1,
+        submission.projekt_1_halbjahr_2,
+        submission.projekt_1_halbjahr_3
+      ][rank];
+      const project = projectById.get(choice);
+      const seats = remainingCapacity.get(choice) || 0;
+      if (project && (project.grades || []).includes(Number(submission.klassenstufe)) && seats > 0) {
+        assignments.push({ submission, project });
+        remainingCapacity.set(choice, seats - 1);
+      } else {
+        stillUnassigned.push(submission);
+      }
+    }
+    remaining = stillUnassigned;
+  }
+  return { assignments, unassignedCount: remaining.length };
+}
+
+async function runAutomaticAssignment() {
+  if (!state.isTeacher || !supabaseClient) return;
+  const pending = state.submissions.filter((submission) => !submission.zugeteiltes_projekt);
+  if (!pending.length) {
+    setMessage(elements.automaticAssignmentMessage, "Alle Anmeldungen sind bereits zugeteilt.", "success");
+    return;
+  }
+  if (!window.confirm(`Automatische Zuteilung für ${pending.length} noch nicht zugeteilte Anmeldungen starten? Erstwünsche werden zuerst berücksichtigt. Bei gleichrangigen Wünschen entscheidet eine zufällige Reihenfolge. Bereits manuell zugeteilte Schüler:innen bleiben unverändert.`)) {
+    return;
+  }
+
+  const { assignments } = buildAutomaticAssignments(state.submissions, state.teacherProjects);
+  if (!assignments.length) {
+    setMessage(elements.automaticAssignmentMessage, "Es konnten keine Wünsche zugeteilt werden. Prüfe aktive Projekte und freie Plätze.", "error");
+    return;
+  }
+
+  elements.automaticAssignmentButton.disabled = true;
+  state.automaticAssignmentRunning = true;
+  if (elements.teacherSemester) elements.teacherSemester.disabled = true;
+  elements.semesterButtons.forEach((button) => { button.disabled = true; });
+  setMessage(elements.automaticAssignmentMessage, `Zuteilung läuft: 0 von ${assignments.length} …`);
+  let completed = 0;
+  let skipped = 0;
+  let failure = null;
+  for (const { submission, project } of assignments) {
+    const { data, error } = await supabaseClient.from("projekt_wuensche")
+      .update({ zugeteiltes_projekt: project.id })
+      .eq("id", submission.id)
+      .is("zugeteiltes_projekt", null)
+      .select("id");
+    if (error) {
+      failure = error;
+      break;
+    }
+    if (!data?.length) {
+      skipped += 1;
+      continue;
+    }
+    completed += 1;
+    setMessage(elements.automaticAssignmentMessage, `Zuteilung läuft: ${completed} von ${assignments.length} …`);
+  }
+
+  const dashboardRefreshed = await loadTeacherDashboard();
+  state.automaticAssignmentRunning = false;
+  if (elements.teacherSemester) elements.teacherSemester.disabled = false;
+  elements.semesterButtons.forEach((button) => { button.disabled = false; });
+  elements.automaticAssignmentButton.disabled = false;
+  if (failure) {
+    setMessage(elements.automaticAssignmentMessage, `${completed} Zuteilungen wurden gespeichert; dann trat ein Fehler auf: ${failure.message}. Bereits gespeicherte Zuteilungen bleiben erhalten.`, "error");
+    return;
+  }
+  if (!dashboardRefreshed) {
+    setMessage(elements.automaticAssignmentMessage, `${completed} Zuteilungen wurden gespeichert. Die aktuelle Übersicht konnte nicht neu geladen werden; bitte aktualisieren.`, "error");
+    return;
+  }
+  const notAssigned = state.submissions.filter((submission) => !submission.zugeteiltes_projekt).length;
+  setMessage(elements.automaticAssignmentMessage, `${completed} Schüler:innen wurden automatisch zugeteilt. ${skipped ? `${skipped} zwischenzeitlich geänderte Anmeldung(en) wurden übersprungen. ` : ""}${notAssigned} bleiben ohne Zuteilung, weil Wünsche oder freie Plätze fehlen. Manuelle Änderungen sind weiterhin möglich.`, "success");
+}
+
+function exportAllCsv() {
+  const projectsById = new Map(state.teacherProjects.map((project) => [project.id, project.name]));
+  const sortedRows = [...state.submissions].sort((a, b) =>
+    Number(a.klassenstufe) - Number(b.klassenstufe)
+      || String(a.schueler_name || "").localeCompare(String(b.schueler_name || ""), "de")
+  );
+  const quote = (value) => {
+    const cell = String(value ?? "");
+    const safeCell = /^[\t\r ]*[=+\-@]/.test(cell) ? `'${cell}` : cell;
+    return `"${safeCell.replace(/"/g, '""')}"`;
+  };
+  const csv = [
+    ["Klasse", "Name", "1. Wunsch", "2. Wunsch", "3. Wunsch", "Zugewiesenes Projekt", "Begründung", "Halbjahr"],
+    ...sortedRows.map((row) => [
+      row.klassenstufe,
+      row.schueler_name,
+      projectsById.get(row.projekt_1_halbjahr_1) || row.projekt_1_halbjahr_1,
+      projectsById.get(row.projekt_1_halbjahr_2) || row.projekt_1_halbjahr_2,
+      projectsById.get(row.projekt_1_halbjahr_3) || row.projekt_1_halbjahr_3,
+      projectsById.get(row.zugeteiltes_projekt) || "",
+      row.begruendung || "",
+      row.halbjahr
+    ])
+  ].map((row) => row.map(quote).join(";")).join("\r\n");
+  downloadCsv(csv, `gts-gesamtliste-halbjahr-${state.semester}.csv`);
+}
+
+function downloadCsv(csv, filename) {
   const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = `${(project?.name || "projekt").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-halbjahr-${state.semester}.csv`;
+  link.download = filename;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
 async function changeSemester(semester) {
+  if (state.automaticAssignmentRunning) return;
   state.semester = Number(semester);
   elements.semesterButtons.forEach((button) => {
     button.setAttribute("aria-pressed", String(Number(button.dataset.semester) === state.semester));
@@ -636,6 +795,8 @@ function setupEventListeners() {
     else setMessage(elements.teacherStatus, "Dieses Konto hat keine Lehrkraftrolle.", "error");
   });
   elements.teacherSemester?.addEventListener("change", loadTeacherDashboard);
+  elements.automaticAssignmentButton?.addEventListener("click", runAutomaticAssignment);
+  elements.exportAllButton?.addEventListener("click", exportAllCsv);
   elements.teacherProjectForm?.addEventListener("submit", createProject);
   elements.proposalForm?.addEventListener("submit", submitProposal);
   elements.teacherProjectList?.addEventListener("click", (event) => {
