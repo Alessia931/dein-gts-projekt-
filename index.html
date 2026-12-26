@@ -30,7 +30,7 @@
           <span class="eyebrow">Schuljahr 2026 / 2027</span>
           <h1>Finde dein <em>neues Projekt.</em></h1>
           <p>Entdecke die Angebote deiner GTS und wähle deine drei Favoriten. Wir versuchen, deinen Erstwunsch zu berücksichtigen.</p>
-          <p class="demo-notice"><strong>Demo:</strong> Anmeldungen werden nicht an die Schule gesendet. Bitte keine echten Passwörter oder persönlichen Daten eingeben.</p>
+          <p class="demo-notice"><strong>Hinweis:</strong> Die Lehrkräfte-Übersicht enthält nur Beispieldaten. Für Projektwünsche bitte ausschließlich dein Microsoft-Schulkonto verwenden.</p>
         </div>
         <div class="year-card" aria-label="Anmeldezeitraum">
           <span class="year-card-label">Anmeldung bis</span>
@@ -46,7 +46,7 @@
         <div>
           <span class="section-kicker">Willkommen</span>
           <h2 id="roleTitle">Ich bin …</h2>
-          <p>Wähle deinen Bereich. Dies ist eine Vorschau – die Anmeldung mit dem Schul-Microsoft-Konto ist noch nicht eingerichtet.</p>
+          <p>Wähle deinen Bereich. Für die Anmeldung nutze bitte dein Microsoft-Schulkonto.</p>
         </div>
         <div class="role-options">
           <button class="role-option" type="button" data-role="student">
@@ -105,13 +105,28 @@
             <div class="panel-heading">
               <div>
                 <span class="section-kicker">Deine Auswahl</span>
-                <h2>Anmeldung</h2>
+                <h2>Projektwünsche</h2>
               </div>
               <span class="choice-count" id="choiceCount">0 / 3</span>
             </div>
 
-            <p class="login-notice">Der echte Microsoft-Schul-Login wird erst nach Freigabe durch die Schul-IT eingerichtet. Bitte keine Zugangsdaten eingeben.</p>
+                <div class="auth-card">
+                  <button class="microsoft-button" id="microsoftLogin" type="button">Mit Microsoft-Schulkonto anmelden</button>
+                  <button class="signout-button" id="signOut" type="button" hidden>Abmelden</button>
+                  <p id="authStatus" role="status" aria-live="polite">Zum Speichern deiner Wünsche musst du dich mit deinem Microsoft-Schulkonto anmelden.</p>
+                </div>
 
+                <fieldset id="preferenceFields" disabled>
+                <label class="grade-select">
+                  <span>Deine Klassenstufe</span>
+                  <select name="studentGrade" id="studentGrade" required>
+                    <option value="">Klasse auswählen</option>
+                    <option value="6">Klasse 6</option>
+                    <option value="7">Klasse 7</option>
+                    <option value="8">Klasse 8</option>
+                    <option value="9">Klasse 9</option>
+                  </select>
+                </label>
             <div class="choice-fields">
               <label>
                 <span><b>1</b> 1. Wunsch</span>
@@ -151,7 +166,8 @@
               </select>
             </div>
 
-            <button class="submit-button" type="submit">Demo-Anmeldung ansehen <span aria-hidden="true">→</span></button>
+            <button class="submit-button" id="submitPreferences" type="submit">Wünsche sicher speichern <span aria-hidden="true">→</span></button>
+            </fieldset>
           </form>
         </aside>
       </section>
@@ -174,18 +190,20 @@
             <tbody id="teacherRoster"></tbody>
           </table>
         </div>
-        <p class="teacher-notice">Alle Namen und Wünsche hier sind frei erfunden. Diese öffentliche Demo hat keinen Login und speichert keine Anmeldung. Für echte Konten und Daten braucht es eine sichere Server-Anwendung und die Freigabe der Schul-IT für Microsoft 365.</p>
+        <p class="teacher-notice">Alle Namen und Wünsche hier sind frei erfunden und nicht mit gespeicherten Anmeldungen verbunden. Nur der jeweilige angemeldete Schüler kann die eigenen Wünsche speichern und ansehen. Ein Lehrerzugriff auf echte Anmeldungen ist nicht eingerichtet.</p>
       </section>
     </main>
 
     <div class="toast" id="toast" role="status" aria-live="polite">
       <span class="toast-icon">✓</span>
       <div>
-        <strong>Demo-Auswahl vollständig</strong>
-        <small>Deine Auswahl wurde nicht an die Schule gesendet.</small>
+        <strong>Projektwünsche gespeichert</strong>
+        <small>Deine Auswahl wurde sicher gespeichert.</small>
       </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

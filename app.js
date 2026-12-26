@@ -14,10 +14,17 @@ const grid = document.querySelector("#projectGrid");
 const choiceCount = document.querySelector("#choiceCount");
 const choiceSelects = ["choice1", "choice2", "choice3"].map(id => document.querySelector(`#${id}`));
 const secondChoice = document.querySelector("#secondChoice");
+const studentGrade = document.querySelector("#studentGrade");
 const teacherGrid = document.querySelector("#teacherGrid");
 const teacherRoster = document.querySelector("#teacherRoster");
+const preferenceFields = document.querySelector("#preferenceFields");
+const authStatus = document.querySelector("#authStatus");
+const microsoftLogin = document.querySelector("#microsoftLogin");
+const signOutButton = document.querySelector("#signOut");
 const projectMedia = new Map();
 let activePreviewUrls = [];
+let supabaseClient = null;
+let currentSession = null;
 const demoStudents = [
   { name: "Demo-Schüler*in 01", grade: 6, choices: ["football", "theater", "art"] },
   { name: "Demo-Schüler*in 02", grade: 7, choices: ["football", "robotics", "music"] },
@@ -34,6 +41,11 @@ function gradeLabel(grades) {
   return `Klasse ${first}–${last}`;
 }
 
+function eligibleProjects() {
+  const grade = Number(studentGrade.value);
+  return grade ? projects.filter(project => project.grades.includes(grade)) : projects;
+}
+
 function visibleProjects() {
   return activeGrade === "all"
     ? projects
@@ -48,7 +60,7 @@ function renderProjects() {
     const selected = selectedIds.includes(project.id);
     return `
       <article class="project-card ${selected ? "selected" : ""}" data-project="${project.id}">
-        <button class="select-project" type="button" aria-label="${selected ? "Entfernen" : "Hinzufügen"}: ${project.name}" data-select="${project.id}">
+        <button class="select-project" type="button" aria-label="${selected ? "Entfernen" : "Hinzufügen"}: ${project.name}" data-select="${project.id}" ${!currentSession || !studentGrade.value ? "disabled" : ""}>
           ${selected ? "✓" : "+"}
         </button>
         <div class="project-visual" style="--card-color:${project.color}; background:${project.color}">
@@ -121,7 +133,7 @@ function renderTeacherSummary() {
 function populateSelect(select, includePrompt = true) {
   const selected = select.value;
   select.innerHTML = `${includePrompt ? `<option value="">Projekt auswählen</option>` : ""}` +
-    visibleProjects().map(project =>
+    eligibleProjects().map(project =>
       `<option value="${project.id}">${project.name} — ${gradeLabel(project.grades)}</option>`
     ).join("");
   if ([...select.options].some(option => option.value === selected)) {
@@ -133,7 +145,7 @@ function populateAllChoices() {
   choiceSelects.forEach(select => populateSelect(select));
   const secondSelected = secondChoice.value;
   secondChoice.innerHTML = `<option value="">Projekt für Februar–Juni auswählen</option>` +
-    projects.map(project =>
+    eligibleProjects().map(project =>
       `<option value="${project.id}">${project.name} — ${gradeLabel(project.grades)}</option>`
     ).join("");
   if ([...secondChoice.options].some(option => option.value === secondSelected)) {
@@ -207,6 +219,19 @@ choiceSelects.forEach(select => select.addEventListener("change", () => {
   updateChoiceCount();
 }));
 
+studentGrade.addEventListener("change", () => {
+  populateAllChoices();
+  choiceSelects.forEach(select => {
+    if (![...select.options].some(option => option.value === select.value)) {
+      select.value = "";
+    }
+  });
+  if (![...secondChoice.options].some(option => option.value === secondChoice.value)) {
+    secondChoice.value = "";
+  }
+  updateChoiceCount();
+});
+
 document.querySelector("#secondTermToggle").addEventListener("change", event => {
   secondChoice.disabled = !event.currentTarget.checked;
   if (event.currentTarget.checked) secondChoice.focus();
@@ -215,6 +240,10 @@ document.querySelector("#secondTermToggle").addEventListener("change", event => 
 document.querySelector("#registrationForm").addEventListener("submit", event => {
   event.preventDefault();
   if (!event.currentTarget.reportValidity()) return;
+  if (!currentSession || !supabaseClient) {
+    authStatus.textContent = "Bitte melde dich zuerst mit deinem Microsoft-Schulkonto an.";
+    return;
+  }
 
   const values = choiceSelects.map(select => select.value).filter(Boolean);
   if (values.length !== 3 || new Set(values).size !== 3) {
@@ -226,10 +255,111 @@ document.querySelector("#registrationForm").addEventListener("submit", event => 
     }, 1800);
     return;
   }
+  const grade = Number(studentGrade.value);
+  if (!grade || choiceSelects.some(select => !projects.find(project => project.id === select.value)?.grades.includes(grade))) {
+    authStatus.textContent = "Bitte wähle Projekte, die für deine Klassenstufe freigegeben sind.";
+    return;
+  }
+  void savePreferences(values);
+});
 
+function setAuthState(session) {
+  currentSession = session;
+  preferenceFields.disabled = !session;
+  microsoftLogin.hidden = Boolean(session);
+  signOutButton.hidden = !session;
+  if (session) {
+    authStatus.textContent = `Angemeldet als ${session.user.email || "Schulkonto"}. Deine Wünsche bleiben privat.`;
+    void loadPreferences();
+  } else {
+    choiceSelects.forEach(select => { select.value = ""; });
+    studentGrade.value = "";
+    document.querySelector("#note").value = "";
+    document.querySelector("#secondTermToggle").checked = false;
+    secondChoice.value = "";
+    secondChoice.disabled = true;
+    populateAllChoices();
+    updateChoiceCount();
+  }
+  renderProjects();
+}
+
+async function loadPreferences() {
+  const userId = currentSession.user.id;
+  const { data, error } = await supabaseClient
+    .from("project_preferences")
+    .select("student_grade, first_choice, second_choice, third_choice, note, second_term_choice")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (currentSession?.user.id !== userId) return;
+  if (error) {
+    authStatus.textContent = `Deine gespeicherten Wünsche konnten nicht geladen werden: ${error.message}`;
+    return;
+  }
+  if (!data) return;
+
+  studentGrade.value = String(data.student_grade);
+  populateAllChoices();
+  choiceSelects[0].value = data.first_choice;
+  choiceSelects[1].value = data.second_choice;
+  choiceSelects[2].value = data.third_choice;
+  document.querySelector("#note").value = data.note || "";
+  secondChoice.value = data.second_term_choice || "";
+  const hasSecondChoice = Boolean(data.second_term_choice);
+  document.querySelector("#secondTermToggle").checked = hasSecondChoice;
+  secondChoice.disabled = !hasSecondChoice;
+  updateChoiceCount();
+}
+
+async function savePreferences(values) {
+  authStatus.textContent = "Deine Projektwünsche werden gespeichert …";
+  const { error } = await supabaseClient
+    .from("project_preferences")
+    .upsert({
+      user_id: currentSession.user.id,
+      first_choice: values[0],
+      second_choice: values[1],
+      third_choice: values[2],
+      note: document.querySelector("#note").value.trim() || null,
+      second_term_choice: document.querySelector("#secondTermToggle").checked ? secondChoice.value || null : null,
+      updated_at: new Date().toISOString()
+    }, { onConflict: "user_id" });
+
+  if (error) {
+    authStatus.textContent = `Speichern fehlgeschlagen: ${error.message}`;
+    return;
+  }
+
+  authStatus.textContent = "Deine Projektwünsche wurden gespeichert. Andere Schüler*innen können sie nicht sehen.";
   const toast = document.querySelector("#toast");
   toast.classList.add("show");
   setTimeout(() => toast.classList.remove("show"), 4000);
+}
+
+microsoftLogin.addEventListener("click", async () => {
+  if (!supabaseClient) {
+    authStatus.textContent = "Die Supabase-Verbindung ist noch nicht eingerichtet. Bitte die Schul-IT-Konfiguration abwarten.";
+    return;
+  }
+  const { error } = await supabaseClient.auth.signInWithOAuth({
+    provider: "azure",
+    options: {
+      scopes: "email openid profile",
+      redirectTo: `${window.location.origin}${window.location.pathname}`
+    }
+  });
+  if (error) authStatus.textContent = `Microsoft-Anmeldung fehlgeschlagen: ${error.message}`;
+});
+
+signOutButton.addEventListener("click", async () => {
+  const { error } = await supabaseClient.auth.signOut();
+  if (error) {
+    authStatus.textContent = `Abmelden fehlgeschlagen: ${error.message}`;
+    return;
+  }
+  setAuthState(null);
+  authStatus.textContent = "Du wurdest abgemeldet.";
 });
 
 document.querySelectorAll("[data-role]").forEach(button => {
@@ -237,7 +367,7 @@ document.querySelectorAll("[data-role]").forEach(button => {
     const isStudent = button.dataset.role === "student";
     const destination = isStudent ? "#projects" : "#lehrerbereich";
     const message = isStudent
-      ? "Schüler*innen-Demo geöffnet. Anmeldung und Auswahl werden nicht gespeichert."
+      ? "Schüler*innen-Bereich geöffnet. Melde dich mit deinem Schul-Microsoft-Konto an, um Wünsche zu speichern."
       : "Lehrkräfte-Demo geöffnet. Die angezeigten Schüler*innen und Wünsche sind frei erfunden.";
     document.querySelector("#roleFeedback").textContent = message;
     document.querySelector(destination).scrollIntoView({ behavior: "smooth", block: "start" });
@@ -246,3 +376,20 @@ document.querySelectorAll("[data-role]").forEach(button => {
 
 populateAllChoices();
 renderProjects();
+renderTeacherSummary();
+
+const supabaseConfig = window.GTS_SUPABASE_CONFIG;
+if (!window.supabase || !supabaseConfig?.url || !supabaseConfig?.publishableKey) {
+  microsoftLogin.disabled = true;
+  authStatus.textContent = "Microsoft-Anmeldung noch nicht verbunden. Die Schul-IT muss zuerst Supabase konfigurieren; es werden keine Daten gespeichert.";
+} else {
+  supabaseClient = window.supabase.createClient(supabaseConfig.url, supabaseConfig.publishableKey);
+  supabaseClient.auth.getSession().then(({ data, error }) => {
+    if (error) {
+      authStatus.textContent = `Anmeldestatus konnte nicht geladen werden: ${error.message}`;
+      return;
+    }
+    setAuthState(data.session);
+  });
+  supabaseClient.auth.onAuthStateChange((_event, session) => setAuthState(session));
+}
