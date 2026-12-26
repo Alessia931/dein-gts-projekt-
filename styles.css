@@ -433,3 +433,23 @@ main { min-height: calc(100vh - 76px); }
   .proposal-review { align-items: start; flex-direction: column; }
   .election-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* Verhindert das Zusammenquetschen der Projekt-Karten auf dem iPad */
+.project-card,
+[class*="card"] {
+  min-width: 0 !important;
+}
+
+/* Verhindert, dass das Datei-Auswahlfeld die Karte breiter drückt */
+input[type="file"] {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  font-size: 16px !important;
+}
+
+/* Verhindert automatisches Heranzoomen in Safari beim Antippen von Feldern */
+input,
+select,
+textarea {
+  font-size: 16px !important;
+}
