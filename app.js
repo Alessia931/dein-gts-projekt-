@@ -261,7 +261,7 @@ function updateAuthUi() {
 async function handleAuthSession(session) {
   state.session = session;
   state.isTeacher = session?.user?.app_metadata?.role === "teacher"
-    && session?.user?.app_metadata?.provider === "azure";
+state.isTeacher = session?.user?.app_metadata?.role === "teacher";
   updateAuthUi();
   await fetchStudentProjects();
   await loadStudentPreferences();
