@@ -1,30 +1,98 @@
--- Run in the Supabase SQL Editor. Safe for a new table or a legacy
--- projekt_wuensche table with schueler_name, begruendung and
--- projekt_2_halbjahr columns.
+-- Run in the Supabase SQL Editor. Existing student rows are kept and assigned
+-- to semester 1. Students can only read their own records; teacher access
+-- requires trusted app_metadata.role = 'teacher'.
 
 create table if not exists public.projects (
   id text primary key,
   name text not null,
+  description text not null default '',
   grades smallint[] not null,
-  is_active boolean not null default true
+  is_active boolean not null default true,
+  halbjahr smallint not null default 1 check (halbjahr in (1, 2)),
+  max_capacity integer not null default 0 check (max_capacity >= 0),
+  status text not null default 'approved'
+    check (status in ('pending', 'approved', 'rejected')),
+  proposed_by uuid references auth.users (id) on delete set null,
+  created_by uuid references auth.users (id) on delete set null,
+  created_at timestamptz not null default now()
 );
 
-insert into public.projects (id, name, grades) values
-  ('football', 'Fußball', array[6, 7]::smallint[]),
-  ('robotics', 'Robotik-Werkstatt', array[7, 8, 9]::smallint[]),
-  ('theater', 'Theater-AG', array[6, 7, 8]::smallint[]),
-  ('art', 'Kreativwerkstatt', array[6, 7, 8, 9]::smallint[]),
-  ('environment', 'Grüne Schule', array[6, 7]::smallint[]),
-  ('coding', 'Coding-Club', array[8, 9]::smallint[]),
-  ('basketball', 'Basketball', array[7, 8, 9]::smallint[]),
-  ('music', 'Musikwerkstatt', array[6, 7, 8, 9]::smallint[]),
-  ('debate', 'Debattierclub', array[8, 9]::smallint[])
-on conflict (id) do update set
-  name = excluded.name,
-  grades = excluded.grades;
+alter table public.projects
+  add column if not exists description text not null default '',
+  add column if not exists halbjahr smallint not null default 1,
+  add column if not exists max_capacity integer not null default 15,
+  add column if not exists status text not null default 'approved',
+  add column if not exists proposed_by uuid references auth.users (id) on delete set null,
+  add column if not exists created_by uuid references auth.users (id) on delete set null,
+  add column if not exists created_at timestamptz not null default now();
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'projects_valid_semester'
+      and conrelid = 'public.projects'::regclass
+  ) then
+    alter table public.projects
+      add constraint projects_valid_semester check (halbjahr in (1, 2));
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'projects_nonnegative_capacity'
+      and conrelid = 'public.projects'::regclass
+  ) then
+    alter table public.projects
+      add constraint projects_nonnegative_capacity check (max_capacity between 0 and 500);
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'projects_valid_status'
+      and conrelid = 'public.projects'::regclass
+  ) then
+    alter table public.projects
+      add constraint projects_valid_status check (status in ('pending', 'approved', 'rejected'));
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'projects_valid_title_and_description'
+      and conrelid = 'public.projects'::regclass
+  ) then
+    alter table public.projects
+      add constraint projects_valid_title_and_description
+      check (
+        char_length(trim(name)) between 1 and 100
+        and char_length(description) <= 1000
+      );
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'projects_valid_grades'
+      and conrelid = 'public.projects'::regclass
+  ) then
+    alter table public.projects
+      add constraint projects_valid_grades
+      check (cardinality(grades) > 0 and grades <@ array[6, 7, 8, 9]::smallint[]);
+  end if;
+end;
+$$;
+
+insert into public.projects (id, name, description, grades, halbjahr, max_capacity, status) values
+  ('football', 'Fußball', 'Gemeinsam trainieren, passen und spielen – für Teamgeist und Bewegung.', array[6, 7]::smallint[], 1, 18, 'approved'),
+  ('robotics', 'Robotik-Werkstatt', 'Baue und programmiere eigene kleine Roboter.', array[7, 8, 9]::smallint[], 1, 12, 'approved'),
+  ('theater', 'Theater-AG', 'Erfinde Figuren, übe Szenen und bringe gemeinsam ein Stück auf die Bühne.', array[6, 7, 8]::smallint[], 1, 16, 'approved'),
+  ('art', 'Kreativwerkstatt', 'Malen, basteln und mit verschiedenen Materialien Kunstwerke gestalten.', array[6, 7, 8, 9]::smallint[], 1, 20, 'approved'),
+  ('environment', 'Grüne Schule', 'Entdecke Natur und Nachhaltigkeit und mache deinen Schulalltag grüner.', array[6, 7]::smallint[], 1, 14, 'approved'),
+  ('coding', 'Coding-Club', 'Lerne spielerisch programmieren und entwickle eigene digitale Projekte.', array[8, 9]::smallint[], 1, 10, 'approved'),
+  ('basketball', 'Basketball', 'Trainiere Dribbling und Würfe und wachse als Team zusammen.', array[7, 8, 9]::smallint[], 1, 18, 'approved'),
+  ('music', 'Musikwerkstatt', 'Singe, spiele und probiere Rhythmen aus – Vorkenntnisse sind nicht nötig.', array[6, 7, 8, 9]::smallint[], 1, 15, 'approved'),
+  ('debate', 'Debattierclub', 'Tausche Argumente aus und vertritt deine Meinung.', array[8, 9]::smallint[], 1, 12, 'approved')
+on conflict (id) do update
+  set description = coalesce(nullif(public.projects.description, ''), excluded.description);
 
 create table if not exists public.projekt_wuensche (
+  id uuid primary key default gen_random_uuid(),
   user_id uuid references auth.users (id) on delete cascade,
+  halbjahr smallint not null default 1 check (halbjahr in (1, 2)),
   schueler_name text not null,
   klassenstufe smallint not null check (klassenstufe between 6 and 9),
   projekt_1_halbjahr_1 text not null references public.projects (id),
@@ -32,6 +100,7 @@ create table if not exists public.projekt_wuensche (
   projekt_1_halbjahr_3 text not null references public.projects (id),
   begruendung text check (begruendung is null or char_length(begruendung) <= 1000),
   projekt_2_halbjahr text references public.projects (id),
+  zugeteiltes_projekt text references public.projects (id),
   updated_at timestamptz not null default now(),
   constraint projekt_wuensche_distinct_first_choices
     check (
@@ -41,30 +110,79 @@ create table if not exists public.projekt_wuensche (
     )
 );
 
--- Add columns when the school already created a table with the three
--- requested fields. Legacy rows without user_id remain inaccessible.
 alter table public.projekt_wuensche
+  add column if not exists id uuid default gen_random_uuid(),
   add column if not exists user_id uuid references auth.users (id) on delete cascade,
+  add column if not exists halbjahr smallint not null default 1,
   add column if not exists klassenstufe smallint,
   add column if not exists projekt_1_halbjahr_1 text,
   add column if not exists projekt_1_halbjahr_2 text,
   add column if not exists projekt_1_halbjahr_3 text,
+  add column if not exists zugeteiltes_projekt text references public.projects (id),
   add column if not exists updated_at timestamptz not null default now();
 
--- Test-mode submissions have no account, so allow multiple NULL user IDs.
+update public.projekt_wuensche set id = gen_random_uuid() where id is null;
+alter table public.projekt_wuensche alter column id set not null;
+create unique index if not exists projekt_wuensche_id_unique
+  on public.projekt_wuensche (id);
+
 alter table public.projekt_wuensche
   alter column user_id drop not null;
 
-create unique index if not exists projekt_wuensche_user_id_unique
-  on public.projekt_wuensche (user_id);
+-- Replace the earlier one-row-per-student index with one row per student
+-- and semester. NULL user IDs remain allowed for anonymous test submissions.
+drop index if exists public.projekt_wuensche_user_id_unique;
+create unique index if not exists projekt_wuensche_user_semester_unique
+  on public.projekt_wuensche (user_id, halbjahr);
 
 alter table public.projects enable row level security;
 alter table public.projekt_wuensche enable row level security;
 
 drop policy if exists "Anyone can read active project listings" on public.projects;
-create policy "Anyone can read active project listings"
+drop policy if exists "Public can read approved active projects" on public.projects;
+create policy "Public can read approved active projects"
   on public.projects for select
-  using (is_active);
+  using (status = 'approved' and is_active);
+
+drop policy if exists "Teachers can read all projects" on public.projects;
+create policy "Teachers can read all projects"
+  on public.projects for select to authenticated
+  using (
+    auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
+    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+  );
+
+drop policy if exists "Students can propose projects" on public.projects;
+create policy "Students can propose projects"
+  on public.projects for insert to authenticated
+  with check (
+    auth.uid() = proposed_by
+    and status = 'pending'
+    and is_active = false
+    and auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
+    and coalesce(auth.jwt() -> 'app_metadata' ->> 'role', 'student') = 'student'
+  );
+
+drop policy if exists "Teachers can create projects" on public.projects;
+create policy "Teachers can create projects"
+  on public.projects for insert to authenticated
+  with check (
+    status = 'approved'
+    and auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
+    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+  );
+
+drop policy if exists "Teachers can update projects" on public.projects;
+create policy "Teachers can update projects"
+  on public.projects for update to authenticated
+  using (
+    auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
+    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+  )
+  with check (
+    auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
+    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+  );
 
 drop policy if exists "Students can read only their own preferences" on public.projekt_wuensche;
 create policy "Students can read only their own preferences"
@@ -74,18 +192,28 @@ create policy "Students can read only their own preferences"
     and auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
   );
 
+drop policy if exists "Teachers can read all preferences" on public.projekt_wuensche;
+create policy "Teachers can read all preferences"
+  on public.projekt_wuensche for select to authenticated
+  using (
+    auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
+    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+  );
+
 drop policy if exists "Students can insert only their own preferences" on public.projekt_wuensche;
 create policy "Students can insert only their own preferences"
   on public.projekt_wuensche for insert to authenticated
   with check (
     auth.uid() = user_id
+    and zugeteiltes_projekt is null
     and auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
+    and coalesce(auth.jwt() -> 'app_metadata' ->> 'role', 'student') = 'student'
   );
 
 drop policy if exists "Anonymous test submissions have no user id" on public.projekt_wuensche;
 create policy "Anonymous test submissions have no user id"
   on public.projekt_wuensche for insert to anon
-  with check (user_id is null);
+  with check (user_id is null and zugeteiltes_projekt is null);
 
 drop policy if exists "Students can update only their own preferences" on public.projekt_wuensche;
 create policy "Students can update only their own preferences"
@@ -93,17 +221,44 @@ create policy "Students can update only their own preferences"
   using (
     auth.uid() = user_id
     and auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
+    and coalesce(auth.jwt() -> 'app_metadata' ->> 'role', 'student') = 'student'
   )
   with check (
     auth.uid() = user_id
     and auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
+    and coalesce(auth.jwt() -> 'app_metadata' ->> 'role', 'student') = 'student'
+  );
+
+drop policy if exists "Teachers can assign projects" on public.projekt_wuensche;
+create policy "Teachers can assign projects"
+  on public.projekt_wuensche for update to authenticated
+  using (
+    auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
+    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+  )
+  with check (
+    auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
+    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
   );
 
 grant select on public.projects to anon, authenticated;
+grant insert, update on public.projects to authenticated;
 revoke all on public.projekt_wuensche from public, anon;
 grant insert on public.projekt_wuensche to anon;
 revoke all on public.projekt_wuensche from authenticated;
-grant select, insert, update on public.projekt_wuensche to authenticated;
+grant select, insert on public.projekt_wuensche to authenticated;
+grant update (
+  user_id,
+  halbjahr,
+  schueler_name,
+  klassenstufe,
+  projekt_1_halbjahr_1,
+  projekt_1_halbjahr_2,
+  projekt_1_halbjahr_3,
+  begruendung,
+  projekt_2_halbjahr,
+  zugeteiltes_projekt
+) on public.projekt_wuensche to authenticated;
 
 create or replace function public.validate_wunsch_project_grades()
 returns trigger
@@ -114,41 +269,92 @@ as $$
 declare
   choice_id text;
   allowed_grades smallint[];
+  project_semester smallint;
+  project_status text;
+  project_capacity integer;
+  choices_changed boolean := tg_op = 'INSERT';
 begin
   if new.schueler_name is null or char_length(trim(new.schueler_name)) = 0
     or char_length(new.schueler_name) > 120
     or new.klassenstufe is null
+    or new.halbjahr not in (1, 2)
     or new.projekt_1_halbjahr_1 is null
     or new.projekt_1_halbjahr_2 is null
     or new.projekt_1_halbjahr_3 is null then
-    raise exception 'Name, grade and all three first-half project choices are required';
+    raise exception 'Name, grade, semester and all three project choices are required';
   end if;
   if new.begruendung is not null and char_length(new.begruendung) > 1000 then
     raise exception 'Reason must be 1000 characters or fewer';
+  end if;
+  if tg_op = 'INSERT'
+    and new.zugeteiltes_projekt is not null
+    and auth.jwt() -> 'app_metadata' ->> 'role' is distinct from 'teacher' then
+    raise exception 'Only teachers can assign projects';
+  end if;
+  if tg_op = 'UPDATE'
+    and new.zugeteiltes_projekt is distinct from old.zugeteiltes_projekt
+    and auth.jwt() -> 'app_metadata' ->> 'role' is distinct from 'teacher' then
+    raise exception 'Only teachers can change project assignments';
   end if;
 
   if new.projekt_1_halbjahr_1 = new.projekt_1_halbjahr_2
     or new.projekt_1_halbjahr_1 = new.projekt_1_halbjahr_3
     or new.projekt_1_halbjahr_2 = new.projekt_1_halbjahr_3 then
-    raise exception 'First-half project choices must be different';
+    raise exception 'Project choices must be different';
   end if;
 
-  foreach choice_id in array array[
-    new.projekt_1_halbjahr_1,
-    new.projekt_1_halbjahr_2,
-    new.projekt_1_halbjahr_3,
-    new.projekt_2_halbjahr
-  ] loop
-    if choice_id is null then
-      continue;
-    end if;
-    select grades into allowed_grades
+  if tg_op = 'UPDATE' then
+    choices_changed :=
+      new.klassenstufe is distinct from old.klassenstufe
+      or new.halbjahr is distinct from old.halbjahr
+      or new.projekt_1_halbjahr_1 is distinct from old.projekt_1_halbjahr_1
+      or new.projekt_1_halbjahr_2 is distinct from old.projekt_1_halbjahr_2
+      or new.projekt_1_halbjahr_3 is distinct from old.projekt_1_halbjahr_3;
+  end if;
+
+  if choices_changed then
+    foreach choice_id in array array[
+      new.projekt_1_halbjahr_1,
+      new.projekt_1_halbjahr_2,
+      new.projekt_1_halbjahr_3
+    ] loop
+      select grades, halbjahr, status
+        into allowed_grades, project_semester, project_status
+        from public.projects
+        where id = choice_id and is_active;
+      if allowed_grades is null
+        or not (new.klassenstufe = any(allowed_grades))
+        or project_semester <> new.halbjahr
+        or project_status <> 'approved' then
+        raise exception 'Selected project is not available for this grade and semester';
+      end if;
+    end loop;
+  end if;
+
+  if new.zugeteiltes_projekt is not null then
+    select grades, halbjahr, status, max_capacity
+      into allowed_grades, project_semester, project_status, project_capacity
       from public.projects
-      where id = choice_id and is_active;
-    if allowed_grades is null or not (new.klassenstufe = any(allowed_grades)) then
-      raise exception 'Selected project is not available for this grade';
+      where id = new.zugeteiltes_projekt and is_active
+      for update;
+    if tg_op = 'UPDATE' then
+      if new.zugeteiltes_projekt = old.zugeteiltes_projekt then
+        return new;
+      end if;
     end if;
-  end loop;
+    if allowed_grades is null
+      or not (new.klassenstufe = any(allowed_grades))
+      or project_semester <> new.halbjahr
+      or project_status <> 'approved' then
+      raise exception 'Assigned project is not available for this grade and semester';
+    end if;
+    if (select count(*) from public.projekt_wuensche
+        where zugeteiltes_projekt = new.zugeteiltes_projekt
+          and halbjahr = new.halbjahr
+          and id <> new.id) >= project_capacity then
+      raise exception 'Project capacity is full';
+    end if;
+  end if;
   return new;
 end;
 $$;
@@ -158,3 +364,30 @@ drop trigger if exists validate_wunsch_project_grades
 create trigger validate_wunsch_project_grades
   before insert or update on public.projekt_wuensche
   for each row execute function public.validate_wunsch_project_grades();
+
+create or replace function public.guard_project_capacity()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $$
+declare
+  assigned_count integer;
+begin
+  select count(*) into assigned_count
+    from public.projekt_wuensche
+    where zugeteiltes_projekt = old.id;
+  if new.max_capacity < assigned_count then
+    raise exception 'Capacity cannot be lower than the current number of assigned students';
+  end if;
+  if new.halbjahr is distinct from old.halbjahr and assigned_count > 0 then
+    raise exception 'A project with assigned students cannot be moved to another semester';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists guard_project_capacity on public.projects;
+create trigger guard_project_capacity
+  before update of max_capacity, halbjahr on public.projects
+  for each row execute function public.guard_project_capacity();

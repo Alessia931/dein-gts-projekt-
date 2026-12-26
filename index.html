@@ -19,7 +19,7 @@
       </a>
       <nav class="header-actions" aria-label="Navigation">
         <a href="#projects">Projekte</a>
-        <a href="#lehrerbereich">Lehrer-Demo</a>
+        <a href="#lehrerbereich">Lehrerbereich</a>
         <span class="avatar-button" aria-hidden="true">G</span>
       </nav>
     </header>
@@ -30,7 +30,7 @@
           <span class="eyebrow">Schuljahr 2026 / 2027</span>
           <h1>Finde dein <em>neues Projekt.</em></h1>
           <p>Entdecke die Angebote deiner GTS und wähle deine drei Favoriten. Wir versuchen, deinen Erstwunsch zu berücksichtigen.</p>
-          <p class="demo-notice"><strong>Hinweis:</strong> Die Lehrkräfte-Übersicht enthält nur Beispieldaten. Für Projektwünsche bitte ausschließlich dein Microsoft-Schulkonto verwenden.</p>
+          <p class="demo-notice"><strong>Hinweis:</strong> Lehrkräfte sehen echte Wünsche nur mit einem von der Schul-IT freigeschalteten Lehrkraft-Konto.</p>
         </div>
         <div class="year-card" aria-label="Anmeldezeitraum">
           <span class="year-card-label">Anmeldung bis</span>
@@ -46,17 +46,17 @@
         <div>
           <span class="section-kicker">Willkommen</span>
           <h2 id="roleTitle">Ich bin …</h2>
-          <p>Wähle deinen Bereich. Für die Anmeldung nutze bitte dein Microsoft-Schulkonto.</p>
+          <p>Wähle deinen Bereich. Lehrkräfte melden sich mit ihrem freigeschalteten Microsoft-Schulkonto an.</p>
         </div>
         <div class="role-options">
-          <button class="role-option" type="button" data-role="student">
+          <button class="role-option" type="button" data-role-choice="student">
             <span class="role-icon" aria-hidden="true">🎒</span>
             <span><strong>Schüler*in</strong><small>Projekte ansehen und Wünsche auswählen</small></span>
             <span class="role-arrow" aria-hidden="true">→</span>
           </button>
-          <button class="role-option" type="button" data-role="teacher">
+          <button class="role-option" type="button" data-role-choice="teacher">
             <span class="role-icon" aria-hidden="true">📋</span>
-            <span><strong>Lehrkraft</strong><small>Beispielübersicht der Projektwünsche</small></span>
+            <span><strong>Lehrkraft</strong><small>Projektverwaltung und Schülerwünsche</small></span>
             <span class="role-arrow" aria-hidden="true">→</span>
           </button>
         </div>
@@ -64,7 +64,7 @@
       </section>
 
       <section class="period-strip" aria-label="Projektzeiträume">
-        <button class="period-card active" type="button" data-period="first">
+        <button class="period-card active" type="button" data-semester="1" aria-pressed="true">
           <span class="period-number">01</span>
           <span>
             <small>1. Halbjahr</small>
@@ -72,13 +72,13 @@
           </span>
           <span class="status-pill">Offen</span>
         </button>
-        <button class="period-card" type="button" data-period="second">
+        <button class="period-card" type="button" data-semester="2" aria-pressed="false">
           <span class="period-number">02</span>
           <span>
             <small>2. Halbjahr</small>
             <strong>Februar – Juni</strong>
           </span>
-          <span class="status-pill muted">Später</span>
+          <span class="status-pill">Auswählbar</span>
         </button>
       </section>
 
@@ -98,26 +98,45 @@
             </div>
           </div>
           <div class="project-grid" id="projectGrid"></div>
+          <p class="muted" id="projectEmpty" hidden></p>
+          <form class="proposal-form" id="projectProposalForm">
+            <h3>Projektidee vorschlagen</h3>
+            <p>Vorschläge werden erst nach Prüfung durch eine Lehrkraft für alle angezeigt. Anmeldung mit dem Schul-Microsoft-Konto erforderlich.</p>
+            <label class="grade-select">
+              <span>Projekttitel</span>
+              <input name="name" maxlength="100" required placeholder="Name der Projektidee" />
+            </label>
+            <label class="grade-select"><span>Beschreibung</span><textarea name="description" maxlength="1000" rows="3" placeholder="Worum geht es in deinem Projekt?"></textarea></label>
+            <fieldset class="grade-checks">
+              <legend>Für welche Klassen?</legend>
+              <label><input type="checkbox" name="proposal-grades" value="6" /> 6</label>
+              <label><input type="checkbox" name="proposal-grades" value="7" /> 7</label>
+              <label><input type="checkbox" name="proposal-grades" value="8" /> 8</label>
+              <label><input type="checkbox" name="proposal-grades" value="9" /> 9</label>
+            </fieldset>
+            <button class="secondary-button" type="submit">Vorschlag einreichen</button>
+            <span id="proposalMessage" role="status" aria-live="polite"></span>
+          </form>
         </div>
 
-        <aside class="selection-panel">
+        <aside class="selection-panel" id="registration">
           <form id="registrationForm">
             <div class="panel-heading">
               <div>
                 <span class="section-kicker">Deine Auswahl</span>
                 <h2>Projektwünsche</h2>
               </div>
-              <span class="choice-count" id="choiceCount">0 / 3</span>
+              <span class="choice-count" id="choiceCounter">0 von 3 Wünschen ausgewählt</span>
             </div>
 
                 <div class="auth-card">
-                  <button class="microsoft-button" id="microsoftLogin" type="button">Mit Microsoft-Schulkonto anmelden</button>
-                  <button class="signout-button" id="signOut" type="button" hidden>Abmelden</button>
+                  <button class="microsoft-button" id="signInButton" type="button">Mit Microsoft-Schulkonto anmelden</button>
+                  <button class="signout-button" id="signOutButton" type="button" hidden>Abmelden</button>
                   <p id="authStatus" role="status" aria-live="polite">Microsoft-Anmeldung ist optional. Im Testmodus kannst du auch ohne Konto absenden.</p>
                   <p class="anonymous-warning">Ohne Anmeldung wird dein Name mit den Wünschen gespeichert. Verwende im Testmodus nur Testdaten. Anonyme Testeinträge können später nicht selbst bearbeitet werden.</p>
                 </div>
 
-                <fieldset id="preferenceFields" disabled>
+                <fieldset id="preferenceFields">
                 <label class="grade-select student-name-field" id="studentNameField">
                   <span>Dein Name (Testmodus)</span>
                   <input type="text" id="studentName" name="studentName" maxlength="120" autocomplete="name" placeholder="Vor- und Nachname" required />
@@ -135,19 +154,19 @@
             <div class="choice-fields">
               <label>
                 <span><b>1</b> 1. Wunsch</span>
-                <select name="choice1" id="choice1" required>
+                <select name="choice1" id="projectChoice1" required>
                   <option value="">Projekt auswählen</option>
                 </select>
               </label>
               <label>
                 <span><b>2</b> 2. Wunsch</span>
-                <select name="choice2" id="choice2" required>
+                <select name="choice2" id="projectChoice2" required>
                   <option value="">Projekt auswählen</option>
                 </select>
               </label>
               <label>
                 <span><b>3</b> 3. Wunsch</span>
-                <select name="choice3" id="choice3" required>
+                <select name="choice3" id="projectChoice3" required>
                   <option value="">Projekt auswählen</option>
                 </select>
               </label>
@@ -155,51 +174,63 @@
 
             <label class="message-field">
               <span>Gibt es noch etwas, das wir wissen sollten?</span>
-              <textarea name="note" id="note" rows="4" placeholder="Zum Beispiel: Bei welchem Projekt bist du letztes Jahr nicht zum Zug gekommen?"></textarea>
+              <textarea name="note" id="reason" rows="4" maxlength="1000" placeholder="Zum Beispiel: Bei welchem Projekt bist du letztes Jahr nicht zum Zug gekommen?"></textarea>
             </label>
-
-            <div class="second-term" id="secondTerm">
-              <label class="toggle-row">
-                <span>
-                  <strong>Wunsch fürs 2. Halbjahr</strong>
-                  <small>Jetzt wählen oder später entscheiden</small>
-                </span>
-                <input type="checkbox" id="secondTermToggle" />
-              </label>
-              <select name="secondChoice" id="secondChoice" aria-label="Projekt fürs zweite Halbjahr" disabled>
-                <option value="">Projekt für Februar–Juni auswählen</option>
-              </select>
-            </div>
 
             <button class="submit-button" id="submitPreferences" type="submit">Anmeldung absenden <span aria-hidden="true">→</span></button>
             </fieldset>
+            <p class="form-message" id="registrationMessage" role="status" aria-live="polite"></p>
           </form>
         </aside>
       </section>
 
-      <section class="teacher-section" id="lehrerbereich">
+      <section class="teacher-section" id="lehrerbereich" hidden>
         <div class="teacher-heading">
           <div>
             <span class="section-kicker">Für Lehrkräfte</span>
-            <h2>Projektwünsche im Überblick</h2>
+            <h2>Projektverwaltung &amp; Zuteilung</h2>
           </div>
-          <span class="demo-tag">Beispieldaten</span>
+          <div class="teacher-actions">
+            <button class="microsoft-button" id="teacherLoginButton" type="button">Mit Lehrkraft-Konto anmelden</button>
+            <button class="secondary-button" id="refreshTeacher" type="button" hidden>Aktualisieren</button>
+            <label class="semester-select">Halbjahr
+              <select id="teacherSemester">
+                <option value="1">1. Halbjahr</option>
+                <option value="2">2. Halbjahr</option>
+              </select>
+            </label>
+          </div>
         </div>
-        <p class="teacher-intro">Beispielansicht mit erfundenen Einträgen. Im echten Lehrerbereich wären hier die Projektwünsche der angemeldeten Schüler*innen sichtbar.</p>
-        <div class="teacher-grid" id="teacherGrid"></div>
-        <div class="teacher-table-wrap">
-          <table class="teacher-table">
-            <thead>
-              <tr><th>Demo-Schüler*in</th><th>Klasse</th><th>1. Wunsch</th><th>2. Wunsch</th><th>3. Wunsch</th></tr>
-            </thead>
-            <tbody id="teacherRoster"></tbody>
-          </table>
+        <p class="teacher-intro" id="teacherStatus">Nur von der Schul-IT freigeschaltete Lehrkraft-Konten können Anmeldungen und Zuteilungen sehen.</p>
+        <div class="teacher-dashboard" id="teacherDashboard" hidden>
+          <form class="project-create-form" id="teacherProjectForm">
+            <h3>Projekt anlegen</h3>
+            <label class="grade-select"><span>Titel</span><input name="name" maxlength="100" required /></label>
+            <label class="grade-select"><span>Beschreibung</span><textarea name="description" maxlength="1000" rows="2"></textarea></label>
+            <fieldset class="grade-checks">
+              <legend>Zugelassene Klassen</legend>
+              <label><input type="checkbox" name="grades" value="6" /> 6</label>
+              <label><input type="checkbox" name="grades" value="7" /> 7</label>
+              <label><input type="checkbox" name="grades" value="8" /> 8</label>
+              <label><input type="checkbox" name="grades" value="9" /> 9</label>
+            </fieldset>
+            <label class="grade-select"><span>Maximale Kapazität</span><input name="max_capacity" type="number" min="1" max="500" value="15" required /></label>
+            <label class="grade-select"><span>Halbjahr</span><select name="halbjahr"><option value="1">1. Halbjahr</option><option value="2">2. Halbjahr</option></select></label>
+            <button class="secondary-button" type="submit">Projekt hinzufügen</button>
+          </form>
+          <div class="teacher-heading subsection-heading"><h3>Projekte &amp; Kapazität</h3></div>
+          <div class="teacher-project-grid" id="teacherProjectList"></div>
+          <div class="teacher-heading subsection-heading"><h3>Projektvorschläge zur Freigabe</h3></div>
+          <div class="teacher-proposals" id="proposalList"></div>
+          <div class="teacher-heading subsection-heading"><h3>Schülerwünsche &amp; Zuteilungen</h3></div>
+          <div class="teacher-table-wrap" id="assignmentTable"></div>
+          <p class="form-message" id="assignmentMessage" role="status" aria-live="polite"></p>
         </div>
-        <p class="teacher-notice">Alle Namen und Wünsche hier sind frei erfunden und nicht mit gespeicherten Anmeldungen verbunden. Nur der jeweilige angemeldete Schüler kann die eigenen Wünsche speichern und ansehen. Ein Lehrerzugriff auf echte Anmeldungen ist nicht eingerichtet.</p>
+        <p class="teacher-notice">Zugriff auf echte Schülerdaten ist durch Supabase Row Level Security auf Konten mit der von der Schul-IT gesetzten Rolle <code>teacher</code> beschränkt.</p>
       </section>
     </main>
 
-    <div class="toast" id="toast" role="status" aria-live="polite">
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden>
       <span class="toast-icon">✓</span>
       <div>
         <strong>Projektwünsche gespeichert</strong>
