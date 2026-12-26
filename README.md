@@ -15,7 +15,9 @@ geschützten Dashboard.
 3. Den vollständigen Inhalt von `supabase/schema.sql` im Supabase SQL Editor
    ausführen. Das Skript erstellt bzw. migriert `projects` und
    `projekt_wuensche`, richtet Semester, Projektstatus und Kapazitäten ein und
-   aktiviert Row Level Security. Das Skript muss nach Änderungen erneut
+   aktiviert Row Level Security. Vorhandene Klassenstufen werden einmalig von
+   6–9 auf 5–8 umgestellt; die voreingestellten Projekte werden aktualisiert.
+   Das Skript muss nach Änderungen erneut
    ausgeführt werden, um die Datenbank auf den aktuellen Stand zu bringen.
 4. `supabase-config.js` muss die Project URL und den **publishable** key genau
    dieses Projekts enthalten. Diese Werte dürfen im Browser stehen. Niemals den

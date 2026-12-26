@@ -91,10 +91,10 @@
             </div>
             <div class="grade-filter" role="group" aria-label="Nach Klassenstufe filtern">
               <button class="filter-button active" type="button" data-grade="all">Alle Klassen</button>
+              <button class="filter-button" type="button" data-grade="5">Klasse 5</button>
               <button class="filter-button" type="button" data-grade="6">Klasse 6</button>
               <button class="filter-button" type="button" data-grade="7">Klasse 7</button>
               <button class="filter-button" type="button" data-grade="8">Klasse 8</button>
-              <button class="filter-button" type="button" data-grade="9">Klasse 9</button>
             </div>
           </div>
           <div class="project-grid" id="projectGrid"></div>
@@ -109,10 +109,10 @@
             <label class="grade-select"><span>Beschreibung</span><textarea name="description" maxlength="1000" rows="3" placeholder="Worum geht es in deinem Projekt?"></textarea></label>
             <fieldset class="grade-checks">
               <legend>Für welche Klassen?</legend>
+              <label><input type="checkbox" name="proposal-grades" value="5" /> 5</label>
               <label><input type="checkbox" name="proposal-grades" value="6" /> 6</label>
               <label><input type="checkbox" name="proposal-grades" value="7" /> 7</label>
               <label><input type="checkbox" name="proposal-grades" value="8" /> 8</label>
-              <label><input type="checkbox" name="proposal-grades" value="9" /> 9</label>
             </fieldset>
             <button class="secondary-button" type="submit">Vorschlag einreichen</button>
             <span id="proposalMessage" role="status" aria-live="polite"></span>
@@ -145,10 +145,10 @@
                   <span>Deine Klassenstufe</span>
                   <select name="studentGrade" id="studentGrade" required>
                     <option value="">Klasse auswählen</option>
+                    <option value="5">Klasse 5</option>
                     <option value="6">Klasse 6</option>
                     <option value="7">Klasse 7</option>
                     <option value="8">Klasse 8</option>
-                    <option value="9">Klasse 9</option>
                   </select>
                 </label>
             <div class="choice-fields">
@@ -209,10 +209,10 @@
             <label class="grade-select"><span>Beschreibung</span><textarea name="description" maxlength="1000" rows="2"></textarea></label>
             <fieldset class="grade-checks">
               <legend>Zugelassene Klassen</legend>
+              <label><input type="checkbox" name="grades" value="5" /> 5</label>
               <label><input type="checkbox" name="grades" value="6" /> 6</label>
               <label><input type="checkbox" name="grades" value="7" /> 7</label>
               <label><input type="checkbox" name="grades" value="8" /> 8</label>
-              <label><input type="checkbox" name="grades" value="9" /> 9</label>
             </fieldset>
             <label class="grade-select"><span>Maximale Kapazität</span><input name="max_capacity" type="number" min="1" max="500" value="15" required /></label>
             <label class="grade-select"><span>Halbjahr</span><select name="halbjahr"><option value="1">1. Halbjahr</option><option value="2">2. Halbjahr</option></select></label>

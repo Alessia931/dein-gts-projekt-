@@ -26,6 +26,33 @@ alter table public.projects
   add column if not exists created_by uuid references auth.users (id) on delete set null,
   add column if not exists created_at timestamptz not null default now();
 
+create table if not exists public.gts_schema_migrations (
+  migration_key text primary key,
+  applied_at timestamptz not null default now()
+);
+alter table public.gts_schema_migrations enable row level security;
+revoke all on public.gts_schema_migrations from public, anon, authenticated;
+
+alter table public.projects
+  drop constraint if exists projects_valid_grades;
+
+do $$
+begin
+  if not exists (
+    select 1 from public.gts_schema_migrations
+    where migration_key = 'project-grades-5-8'
+  ) then
+    update public.projects as project
+      set grades = (
+        select array_agg((grade - 1)::smallint order by position)
+        from unnest(project.grades) with ordinality as old_grade(grade, position)
+      );
+    insert into public.gts_schema_migrations (migration_key)
+      values ('project-grades-5-8');
+  end if;
+end;
+$$;
+
 do $$
 begin
   if not exists (
@@ -71,30 +98,31 @@ begin
   ) then
     alter table public.projects
       add constraint projects_valid_grades
-      check (cardinality(grades) > 0 and grades <@ array[6, 7, 8, 9]::smallint[]);
+    check (cardinality(grades) > 0 and grades <@ array[5, 6, 7, 8]::smallint[]);
   end if;
 end;
 $$;
 
 insert into public.projects (id, name, description, grades, halbjahr, max_capacity, status) values
-  ('football', 'Fußball', 'Gemeinsam trainieren, passen und spielen – für Teamgeist und Bewegung.', array[6, 7]::smallint[], 1, 18, 'approved'),
-  ('robotics', 'Robotik-Werkstatt', 'Baue und programmiere eigene kleine Roboter.', array[7, 8, 9]::smallint[], 1, 12, 'approved'),
-  ('theater', 'Theater-AG', 'Erfinde Figuren, übe Szenen und bringe gemeinsam ein Stück auf die Bühne.', array[6, 7, 8]::smallint[], 1, 16, 'approved'),
-  ('art', 'Kreativwerkstatt', 'Malen, basteln und mit verschiedenen Materialien Kunstwerke gestalten.', array[6, 7, 8, 9]::smallint[], 1, 20, 'approved'),
-  ('environment', 'Grüne Schule', 'Entdecke Natur und Nachhaltigkeit und mache deinen Schulalltag grüner.', array[6, 7]::smallint[], 1, 14, 'approved'),
-  ('coding', 'Coding-Club', 'Lerne spielerisch programmieren und entwickle eigene digitale Projekte.', array[8, 9]::smallint[], 1, 10, 'approved'),
-  ('basketball', 'Basketball', 'Trainiere Dribbling und Würfe und wachse als Team zusammen.', array[7, 8, 9]::smallint[], 1, 18, 'approved'),
-  ('music', 'Musikwerkstatt', 'Singe, spiele und probiere Rhythmen aus – Vorkenntnisse sind nicht nötig.', array[6, 7, 8, 9]::smallint[], 1, 15, 'approved'),
-  ('debate', 'Debattierclub', 'Tausche Argumente aus und vertritt deine Meinung.', array[8, 9]::smallint[], 1, 12, 'approved')
+  ('football', 'Fußball', 'Gemeinsam trainieren, passen und spielen – für Teamgeist und Bewegung.', array[5, 6]::smallint[], 1, 18, 'approved'),
+  ('robotics', 'Robotik-Werkstatt', 'Baue und programmiere eigene kleine Roboter.', array[6, 7, 8]::smallint[], 1, 12, 'approved'),
+  ('theater', 'Theater-AG', 'Erfinde Figuren, übe Szenen und bringe gemeinsam ein Stück auf die Bühne.', array[5, 6, 7]::smallint[], 1, 16, 'approved'),
+  ('art', 'Kreativwerkstatt', 'Malen, basteln und mit verschiedenen Materialien Kunstwerke gestalten.', array[5, 6, 7, 8]::smallint[], 1, 20, 'approved'),
+  ('environment', 'Grüne Schule', 'Entdecke Natur und Nachhaltigkeit und mache deinen Schulalltag grüner.', array[5, 6]::smallint[], 1, 14, 'approved'),
+  ('coding', 'Coding-Club', 'Lerne spielerisch programmieren und entwickle eigene digitale Projekte.', array[7, 8]::smallint[], 1, 10, 'approved'),
+  ('basketball', 'Basketball', 'Trainiere Dribbling und Würfe und wachse als Team zusammen.', array[6, 7, 8]::smallint[], 1, 18, 'approved'),
+  ('music', 'Musikwerkstatt', 'Singe, spiele und probiere Rhythmen aus – Vorkenntnisse sind nicht nötig.', array[5, 6, 7, 8]::smallint[], 1, 15, 'approved'),
+  ('debate', 'Debattierclub', 'Tausche Argumente aus und vertritt deine Meinung.', array[7, 8]::smallint[], 1, 12, 'approved')
 on conflict (id) do update
-  set description = coalesce(nullif(public.projects.description, ''), excluded.description);
+  set description = coalesce(nullif(public.projects.description, ''), excluded.description),
+    grades = excluded.grades;
 
 create table if not exists public.projekt_wuensche (
   id uuid primary key default gen_random_uuid(),
   user_id uuid references auth.users (id) on delete cascade,
   halbjahr smallint not null default 1 check (halbjahr in (1, 2)),
   schueler_name text not null,
-  klassenstufe smallint not null check (klassenstufe between 6 and 9),
+  klassenstufe smallint not null check (klassenstufe between 5 and 8),
   projekt_1_halbjahr_1 text not null references public.projects (id),
   projekt_1_halbjahr_2 text not null references public.projects (id),
   projekt_1_halbjahr_3 text not null references public.projects (id),
@@ -120,6 +148,29 @@ alter table public.projekt_wuensche
   add column if not exists projekt_1_halbjahr_3 text,
   add column if not exists zugeteiltes_projekt text references public.projects (id),
   add column if not exists updated_at timestamptz not null default now();
+
+alter table public.projekt_wuensche
+  drop constraint if exists projekt_wuensche_klassenstufe_check,
+  drop constraint if exists projekt_wuensche_grade_5_to_8;
+
+do $$
+begin
+  if not exists (
+    select 1 from public.gts_schema_migrations
+    where migration_key = 'student-grades-5-8'
+  ) then
+    update public.projekt_wuensche
+      set klassenstufe = klassenstufe - 1
+      where klassenstufe between 6 and 9;
+    insert into public.gts_schema_migrations (migration_key)
+      values ('student-grades-5-8');
+  end if;
+end;
+$$;
+
+alter table public.projekt_wuensche
+  add constraint projekt_wuensche_grade_5_to_8
+  check (klassenstufe between 5 and 8);
 
 update public.projekt_wuensche set id = gen_random_uuid() where id is null;
 alter table public.projekt_wuensche alter column id set not null;
