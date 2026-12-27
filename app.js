@@ -758,19 +758,6 @@ function setupEventListeners() {
     else {
       const emptyIndex = current.findIndex((id) => !id);
       if (emptyIndex < 0) return;
-      async function loadStoredProjectMedia() {
-    if (!supabaseClient) return;
-    for (const project of state.projects || []) {
-      const { data } = await supabaseClient.storage
-        .from("project-media")
-        .list(String(project.id), { sortBy: { column: "created_at", order: "desc" } });
-      if (data?.length) {
-        const urls = data
-          .filter((item) => item.name && !item.name.startsWith("."))
-          .map((item) => supabaseClient.storage.from("project-media").getPublicUrl(`${project.id}/${item.name}`).data.publicUrl);
-        if (urls.length) projectMedia.set(String(project.id), urls);
-      }
-    }
   }
       current[emptyIndex] = button.dataset.selectProject;
     }
@@ -858,7 +845,20 @@ function setupEventListeners() {
     if (select) assignProject(select.dataset.assignment, select.value);
   });
 }
-
+async function loadStoredProjectMedia() {
+  if (!supabaseClient) return;
+  for (const project of state.projects || []) {
+    const { data } = await supabaseClient.storage
+      .from("project-media")
+      .list(String(project.id), { sortBy: { column: "created_at", order: "desc" } });
+    if (data?.length) {
+      const urls = data
+        .filter((item) => item.name && !item.name.startsWith("."))
+        .map((item) => supabaseClient.storage.from("project-media").getPublicUrl(`${project.id}/${item.name}`).data.publicUrl);
+      if (urls.length) projectMedia.set(String(project.id), urls);
+    }
+  }
+}
 async function initialize() {
   setupEventListeners();
   updateAuthUi();
