@@ -171,7 +171,7 @@ function renderProjects() {
     field.innerHTML = `<option value="">${index + 1}. Wunsch auswählen</option>${eligibleProjects.map((project) =>
       `<option value="${escapeHtml(project.id)}" ${project.id === selected ? "selected" : ""}>${escapeHtml(project.name)}</option>`
     ).join("")}`;
-    field.value=selected | |"";
+    field.value=selected ||"";
   });
   const counter = document.querySelector("#choiceCounter");
   if (counter) counter.textContent = `${selectedCount()} von 3 Wünschen ausgewählt`;
