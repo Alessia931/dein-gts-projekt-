@@ -498,7 +498,11 @@ main { min-height: calc(100vh - 76px); }
 }
 
 .project-media {
-  position: relative !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
   z-index: 3 !important;
   width: 100% !important;
   height: 100% !important;
