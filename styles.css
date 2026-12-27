@@ -449,3 +449,6 @@ main { min-height: calc(100vh - 76px); }
   clip: auto !important;
   clip-path: none !important;
 }
+.project-media {
+  pointer-events: none !important;
+}
