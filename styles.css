@@ -498,10 +498,15 @@ main { min-height: calc(100vh - 76px); }
 }
 
 .project-media {
-  position: absolute !important;
-  inset: 0 !important;
+  position: relative !important;
+  z-index: 3 !important;
   width: 100% !important;
   height: 100% !important;
+  display: block !important;
+}
+
+.project-media:empty {
+  display: none !important;
 }
 
 .project-media img,
@@ -514,7 +519,7 @@ main { min-height: calc(100vh - 76px); }
 
 .project-body {
   position: relative !important;
-  z-index: 2 !important;
+  z-index: 4 !important;
   background: #ffffff !important;
   flex: 1 !important;
   display: flex !important;
