@@ -81,14 +81,14 @@ function getUser() {
   return state.session?.user || null;
 }
 
+let selectedProjectIds = ["", "", ""];
+
 function getSelectedProjectIds() {
-  return elements.choiceFields.map((field) => field?.value || "");
+  return [...selectedProjectIds];
 }
 
 function setSelectedProjectIds(ids = []) {
-  elements.choiceFields.forEach((field, index) => {
-    if (field) field.value = ids[index] || "";
-  });
+  selectedProjectIds = [ids[0] || "", ids[1] || "", ids[2] || ""];
   renderProjects();
 }
 
@@ -171,6 +171,7 @@ function renderProjects() {
     field.innerHTML = `<option value="">${index + 1}. Wunsch auswählen</option>${eligibleProjects.map((project) =>
       `<option value="${escapeHtml(project.id)}" ${project.id === selected ? "selected" : ""}>${escapeHtml(project.name)}</option>`
     ).join("")}`;
+    field.value=selected | |"";
   });
   const counter = document.querySelector("#choiceCounter");
   if (counter) counter.textContent = `${selectedCount()} von 3 Wünschen ausgewählt`;
