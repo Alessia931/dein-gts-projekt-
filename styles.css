@@ -480,3 +480,43 @@ main { min-height: calc(100vh - 76px); }
   position: relative;
   z-index: 2; /* Stellt sicher, dass Titel, Text und Buttons immer über dem Bild liegen */
 }
+/* Sauberes Karten-Layout: Bild oben, Text und Buttons immer darunter */
+.project-card {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+.project-visual {
+  position: relative !important;
+  width: 100% !important;
+  height: 180px !important;
+  min-height: 180px !important;
+  max-height: 180px !important;
+  flex-shrink: 0 !important;
+  overflow: hidden !important;
+}
+
+.project-media {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.project-media img,
+.project-media video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
+}
+
+.project-body {
+  position: relative !important;
+  z-index: 2 !important;
+  background: #ffffff !important;
+  flex: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
