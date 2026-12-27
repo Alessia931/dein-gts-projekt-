@@ -123,9 +123,9 @@ function renderProjects() {
         <p class="project-description">${escapeHtml(description)}</p>
         <button type="button" class="secondary-button project-select" data-select-project="${escapeHtml(project.id)}" ${!selected && selectedCount() >= 3 ? "disabled" : ""}>${selected ? "Auswahl entfernen" : "Als Wunsch wählen"}</button>
   <label class="media-upload">
-          <span>+ Foto/Video hinzufügen</span>
-          <input type="file" accept="image/*,video/*" multiple data-media-project="${escapeHtml(project.id)}">
-        </label>
+  <span>+ Foto/Video hinzufügen</span>
+  <input type="file" accept="image/*,video/*" multiple data-media-project="${project.id}">
+</label>
       </div>
     </article>`;
   }).join("");
