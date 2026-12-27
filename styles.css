@@ -577,3 +577,17 @@ main { min-height: calc(100vh - 76px); }
   font-size: 12px !important;
   pointer-events: none !important;
 }
+/* Touch- & Klick-Bedienung für Videos, Swipen und Lösch-Button aktivieren */
+.project-visual,
+.project-media,
+.project-media-item,
+.project-media img,
+.project-media video,
+.project-media-delete {
+  pointer-events: auto !important;
+}
+
+.project-visual::before,
+.project-visual::after {
+  pointer-events: none !important;
+}
