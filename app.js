@@ -758,7 +758,6 @@ function setupEventListeners() {
     else {
       const emptyIndex = current.findIndex((id) => !id);
       if (emptyIndex < 0) return;
-  }
       current[emptyIndex] = button.dataset.selectProject;
     }
     setSelectedProjectIds(current);
