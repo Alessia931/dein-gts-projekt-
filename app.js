@@ -141,26 +141,47 @@ function renderProjects() {
     const placeholder = card?.querySelector(".project-placeholder");
     if (!slot || !placeholder) return;
     placeholder.hidden = true;
-    const file = files[0];
-    const isVideo = typeof file === "string"
-      ? /\.(mp4|webm|ogg|mov)(\?|$)/i.test(file)
-      : file.type.startsWith("video/");
-    const preview = document.createElement(isVideo ? "video" : "img");
-    if (isVideo) preview.controls = true;
-    preview.src = typeof file === "string" ? file : URL.createObjectURL(file);
-    activePreviewUrls.push(preview.src);
-    if (preview instanceof HTMLVideoElement) {
-      preview.controls = true;
-      preview.muted = true;
-    } else {
-      preview.alt = `Vorschau: ${project.name}`;
-    }
-    slot.append(preview);
-    if (files.length > 1) {
-      const count = document.createElement("span");
-      count.className = "project-media-count";
-      count.textContent = `${files.length} Dateien`;
-      slot.append(count);
+    files.forEach((file, fileIndex) => {
+      const slide = document.createElement("div");
+      slide.className = "project-media-item";
+
+      const isVideo = typeof file === "string"
+        ? /\.(mp4|webm|ogg|mov)(\?|$)/i.test(file)
+        : file.type.startsWith("video/");
+      const preview = document.createElement(isVideo ? "video" : "img");
+      const srcUrl = typeof file === "string" ? file : URL.createObjectURL(file);
+      preview.src = srcUrl;
+      if (typeof file !== "string") activePreviewUrls.push(srcUrl);
+
+      if (preview instanceof HTMLVideoElement) {
+        preview.controls = true;
+        preview.muted = true;
+        preview.playsInline = true;
+      } else {
+        preview.alt = `Vorschau ${fileIndex + 1}: ${project.name}`;
+      }
+      slide.append(preview);
+
+      if (files.length > 1) {
+        const count = document.createElement("span");
+        count.className = "project-media-count";
+        count.textContent = `${fileIndex + 1} / ${files.length}`;
+        slide.append(count);
+      }
+
+      if (state.isTeacher && typeof file === "string") {
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "project-media-delete";
+        delBtn.title = "Bild/Video löschen";
+        delBtn.textContent = "×";
+        delBtn.dataset.deleteMediaUrl = file;
+        delBtn.dataset.deleteMediaProject = String(project.id);
+        slide.append(delBtn);
+      }
+
+      slot.append(slide);
+    });
     }
   });
   if (elements.projectEmpty) {
@@ -762,6 +783,35 @@ function setupEventListeners() {
     }
     setSelectedProjectIds(current);
   });
+    elements.projectGrid?.addEventListener("click", async (event) => {
+    const delBtn = event.target.closest("[data-delete-media-url]");
+    if (!delBtn || !state.isTeacher || !supabaseClient) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!confirm("Möchtest du dieses Bild/Video wirklich löschen?")) return;
+
+    const url = delBtn.dataset.deleteMediaUrl;
+    const projectId = delBtn.dataset.deleteMediaProject;
+    const marker = "/storage/v1/object/public/project-media/";
+    const idx = url.indexOf(marker);
+    if (idx === -1) return;
+    const filePath = decodeURIComponent(url.slice(idx + marker.length));
+
+    const { error } = await supabaseClient.storage
+      .from("project-media")
+      .remove([filePath]);
+
+    if (error) {
+      alert("Fehler beim Löschen: " + error.message);
+      return;
+    }
+
+    const updated = (projectMedia.get(projectId) || []).filter((item) => item !== url);
+    if (updated.length) projectMedia.set(projectId, updated);
+    else projectMedia.delete(projectId);
+  renderProjects();
+  });
+
   elements.projectGrid?.addEventListener("change", async (event) => {
     const input = event.target.closest("[data-media-project]");
     if (!input || !input.files?.length || !state.isTeacher) return;
