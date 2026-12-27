@@ -762,15 +762,16 @@ function setupEventListeners() {
     projectMedia.set(input.dataset.mediaProject, Array.from(input.files));
     renderProjects();
   });
-  elements.choiceFields.forEach((field) => field?.addEventListener("change", () => {
-    const values = getSelectedProjectIds().filter(Boolean);
-    if (new Set(values).size !== values.length) {
-      const duplicate = values.find((value, index) => values.indexOf(value) !== index);
-      const other = elements.choiceFields.find((item) => item !== field && item.value === duplicate);
-      if (other) other.value = "";
-    }
-    renderProjects();
-  }));
+  elements.choiceFields.forEach((field, index) => field?.addEventListener("change", () => {
+  selectedProjectIds[index] = field.value;
+  const values = getSelectedProjectIds().filter(Boolean);
+  if (new Set(values).size !== values.length) {
+    const duplicate = values.find((value, idx) => values.indexOf(value) !== idx);
+    const otherIndex = selectedProjectIds.findIndex((val, idx) => idx !== index && val === duplicate);
+    if (otherIndex !== -1) selectedProjectIds[otherIndex] = "";
+  }
+  renderProjects();
+}));
   elements.studentGrade?.addEventListener("change", () => {
     const grade = Number(elements.studentGrade.value);
     const eligibleIds = new Set(state.projects.filter((project) =>
