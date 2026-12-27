@@ -122,7 +122,7 @@ function renderProjects() {
         <h3>${escapeHtml(project.name)}</h3>
         <p class="project-description">${escapeHtml(description)}</p>
         <button type="button" class="secondary-button project-select" data-select-project="${escapeHtml(project.id)}" ${!selected && selectedCount() >= 3 ? "disabled" : ""}>${selected ? "Auswahl entfernen" : "Als Wunsch wählen"}</button>
-  ${isTeacher ? `
+  **${isTeacher ? `
   <label class="media-upload">
     <span>+ Foto/Video hinzufügen</span>
     <input type="file" accept="image/*,video/*" multiple data-media-project="${project.id}">
