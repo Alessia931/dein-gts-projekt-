@@ -260,7 +260,7 @@ function updateAuthUi() {
 
 async function handleAuthSession(session) {
   state.session = session;
-  state.isTeacher = session?.user?.app_metadata?.role === "teacher"
+  
 state.isTeacher = session?.user?.app_metadata?.role === "teacher";
   updateAuthUi();
   await fetchStudentProjects();
@@ -752,6 +752,21 @@ function setupEventListeners() {
       const emptyIndex = current.findIndex((id) => !id);
       if (emptyIndex < 0) return;
       current[emptyIndex] = button.dataset.selectProject;
+    }
+    setSelectedProjectIds(current);
+  });
+  elements.projectGrid?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-select-project]");
+    if (!button || button.disabled) return;
+    const projectId = button.dataset.selectProject;
+    const current = getSelectedProjectIds();
+    const existingIndex = current.indexOf(projectId);
+    if (existingIndex !== -1) {
+      current[existingIndex] = "";
+    } else {
+      const emptyIndex = current.indexOf("");
+      if (emptyIndex === -1) return;
+      current[emptyIndex] = projectId;
     }
     setSelectedProjectIds(current);
   });
