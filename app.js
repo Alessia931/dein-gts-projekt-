@@ -755,21 +755,6 @@ function setupEventListeners() {
     }
     setSelectedProjectIds(current);
   });
-  elements.projectGrid?.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-select-project]");
-    if (!button || button.disabled) return;
-    const projectId = button.dataset.selectProject;
-    const current = getSelectedProjectIds();
-    const existingIndex = current.indexOf(projectId);
-    if (existingIndex !== -1) {
-      current[existingIndex] = "";
-    } else {
-      const emptyIndex = current.indexOf("");
-      if (emptyIndex === -1) return;
-      current[emptyIndex] = projectId;
-    }
-    setSelectedProjectIds(current);
-  });
   elements.projectGrid?.addEventListener("change", (event) => {
     const input = event.target.closest("[data-media-project]");
     if (!input || !input.files?.length) return;
