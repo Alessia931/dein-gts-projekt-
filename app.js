@@ -876,6 +876,8 @@ async function initialize() {
     return;
   }
   await handleAuthSession(data.session);
+  await loadStoredProjectMedia();
+  renderProjects();
 }
 
 initialize();
