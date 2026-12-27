@@ -142,8 +142,12 @@ function renderProjects() {
     if (!slot || !placeholder) return;
     placeholder.hidden = true;
     const file = files[0];
-    const preview = document.createElement(file.type.startsWith("video/") ? "video" : "img");
-    preview.src = URL.createObjectURL(file);
+    const isVideo = typeof file === "string"
+      ? /\.(mp4|webm|ogg|mov)(\?|$)/i.test(file)
+      : file.type.startsWith("video/");
+    const preview = document.createElement(isVideo ? "video" : "img");
+    if (isVideo) preview.controls = true;
+    preview.src = typeof file === "string" ? file : URL.createObjectURL(file);
     activePreviewUrls.push(preview.src);
     if (preview instanceof HTMLVideoElement) {
       preview.controls = true;
@@ -758,10 +762,28 @@ function setupEventListeners() {
     }
     setSelectedProjectIds(current);
   });
-  elements.projectGrid?.addEventListener("change", (event) => {
+  elements.projectGrid?.addEventListener("change", async (event) => {
     const input = event.target.closest("[data-media-project]");
-    if (!input || !input.files?.length) return;
-    projectMedia.set(input.dataset.mediaProject, Array.from(input.files));
+    if (!input || !input.files?.length || !state.isTeacher) return;
+    const projectId = input.dataset.mediaProject;
+    const files = Array.from(input.files);
+
+    if (supabaseClient) {
+      for (const file of files) {
+        const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const path = `${projectId}/${Date.now()}_${cleanName}`;
+        const { error } = await supabaseClient.storage
+          .from("project-media")
+          .upload(path, file, { upsert: true });
+        if (error) {
+          alert("Fehler beim Hochladen: " + error.message);
+          return;
+        }
+      }
+      await loadStoredProjectMedia();
+    } else {
+      projectMedia.set(projectId, files);
+    }
     renderProjects();
   });
   elements.choiceFields.forEach((field, index) => field?.addEventListener("change", () => {
