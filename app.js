@@ -181,6 +181,7 @@ function renderProjects() {
       }
 
       slot.append(slide);
+    });
   });
   if (elements.projectEmpty) {
     elements.projectEmpty.hidden = visibleProjects.length > 0;
