@@ -742,7 +742,7 @@ function setupEventListeners() {
     document.querySelector("#registration")?.scrollIntoView({ behavior: "smooth" });
   }));
   elements.semesterButtons.forEach((button) => button.addEventListener("click", () => changeSemester(button.dataset.semester)));
-  elements.projectGrid?.addEventListener("click", (event) => {
+  document.addEventListener("click", (event) => {
     const button = event.target.closest("[data-select-project]");
     if (!button || button.disabled) return;
     const current = getSelectedProjectIds();
