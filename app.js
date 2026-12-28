@@ -384,6 +384,7 @@ function renderTeacherProjects() {
   if (elements.proposalList) {
     elements.proposalList.innerHTML = proposals.length ? proposals.map((project) =>
       `<article class="proposal-review"><div><h3>${escapeHtml(project.name)}</h3><p>Klassen ${(project.grades || []).map(escapeHtml).join(", ")} · vorgeschlagen von Schüler:in</p><p>${escapeHtml(project.description || "")}</p></div>
+      ${project.wants_to_lead ? `<p><strong>Leitung gewünscht:</strong> ${escapeHtml(project.leader_name)} (${escapeHtml(String(project.leader_age))} J., Klasse ${escapeHtml(project.leader_class)})${project.co_leaders ? ` – Mitstreiter: ${escapeHtml(project.co_leaders)}` : ""}</p>` : "<p><em>Nur Projektidee (keine eigene Leitung)</em></p>"}
       <div class="proposal-review-actions"><button type="button" class="approve" data-review-proposal="${escapeHtml(project.id)}" data-decision="approve">Freigeben</button>
       <button type="button" class="reject" data-review-proposal="${escapeHtml(project.id)}" data-decision="reject">Ablehnen</button></div></article>`
     ).join("") : '<p class="muted">Keine neuen Projektvorschläge.</p>';
