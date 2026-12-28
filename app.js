@@ -540,7 +540,7 @@ async function submitProposal(event) {
     max_capacity: 0,
     is_active: false,
     status: "pending",
-    proposed_by: getUser().id,
+    proposed_by: state.session?.user?.id || null,
     wants_to_lead: wantsToLead,
     leader_name: wantsToLead ? leaderName : null,
     leader_age: wantsToLead ? Number(leaderAgeRaw) : null,
