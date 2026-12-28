@@ -512,6 +512,58 @@ async function submitProposal(event) {
     setMessage(elements.proposalMessage, "Bitte melde dich mit Microsoft an, um einen Vorschlag einzureichen.", "error");
     return;
   }
+
+  const formData = new FormData(event.currentTarget);
+  const grades = [...event.currentTarget.querySelectorAll('input[name="proposal-grades"]:checked')].map((el) => Number(el.value));
+  if (!grades.length) {
+    setMessage(elements.proposalMessage, "Bitte wähle mindestens eine Klassenstufe.", "error");
+    return;
+  }
+
+  const wantsToLead = formData.get("wants_to_lead") === "true";
+  const leaderName = String(formData.get("leader_name") || "").trim();
+  const leaderAgeRaw = String(formData.get("leader_age") || "").trim();
+  const leaderClass = String(formData.get("leader_class") || "").trim();
+  const coLeaders = String(formData.get("co_leaders") || "").trim();
+
+  if (wantsToLead && (!leaderName || !leaderAgeRaw || !leaderClass)) {
+    setMessage(elements.proposalMessage, "Bitte gib Name, Alter und Klasse an, wenn du das Projekt leiten möchtest.", "error");
+    return;
+  }
+
+  const { error } = await supabaseClient.from("projects").insert({
+    id: crypto.randomUUID(),
+    name: String(formData.get("name")).trim(),
+    description: String(formData.get("description") || "").trim(),
+    grades,
+    halbjahr: state.semester,
+    max_capacity: 0,
+    is_active: false,
+    status: "pending",
+    proposed_by: getUser().id,
+    wants_to_lead: wantsToLead,
+    leader_name: wantsToLead ? leaderName : null,
+    leader_age: wantsToLead ? Number(leaderAgeRaw) : null,
+    leader_class: wantsToLead ? leaderClass : null,
+    co_leaders: wantsToLead ? coLeaders : null
+  });
+
+  if (error) {
+    setMessage(elements.proposalMessage, `Vorschlag konnte nicht gesendet werden: ${error.message}`, "error");
+    return;
+  }
+
+  event.currentTarget.reset();
+  document.getElementById("wantsToLead").value = "false";
+  const leaderFields = document.getElementById("leaderFields");
+  if (leaderFields) leaderFields.style.display = "none";
+  setMessage(elements.proposalMessage, "Dein Projektvorschlag wurde an die Lehrkräfte gesendet.");
+}
+  event.preventDefault();
+  if (!state.session?.user) {
+    setMessage(elements.proposalMessage, "Bitte melde dich mit Microsoft an, um einen Vorschlag einzureichen.", "error");
+    return;
+  }
   const formData = new FormData(event.currentTarget);
   const grades = [...event.currentTarget.querySelectorAll('input[name="proposal-grades"]:checked')].map((input) => Number(input.value));
   if (!grades.length) {
