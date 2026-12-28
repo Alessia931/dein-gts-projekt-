@@ -508,10 +508,6 @@ async function createProject(event) {
 
 async function submitProposal(event) {
   event.preventDefault();
-  if (!state.session?.user) {
-    setMessage(elements.proposalMessage, "Bitte melde dich mit Microsoft an, um einen Vorschlag einzureichen.", "error");
-    return;
-  }
 
   const formData = new FormData(event.currentTarget);
   const grades = [...event.currentTarget.querySelectorAll('input[name="proposal-grades"]:checked')].map((el) => Number(el.value));
@@ -558,6 +554,7 @@ async function submitProposal(event) {
   const leaderFields = document.getElementById("leaderFields");
   if (leaderFields) leaderFields.style.display = "none";
   setMessage(elements.proposalMessage, "Dein Projektvorschlag wurde an die Lehrkräfte gesendet.");
+
   const submitBtn = document.getElementById("proposalSubmitBtn");
   if (submitBtn) {
     submitBtn.textContent = "✓ Projektidee wurde abgeschickt!";
