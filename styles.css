@@ -591,3 +591,6 @@ main { min-height: calc(100vh - 76px); }
 .project-visual::after {
   pointer-events: none !important;
 }
+hidden] {
+  display: none !important;
+}
