@@ -117,8 +117,8 @@
             <div class="lead-choice-box" style="margin: 12px 0;">
     <span>Möchtest du dieses Projekt selbst leiten?</span>
     <div style="display: flex; gap: 8px; margin-top: 6px;">
-      <button type="button" class="secondary-button" id="btnLeadYes">Ja, ich möchte es leiten</button>
-      <button type="button" class="secondary-button" id="btnLeadNo">Nein, nur vorschlagen</button>
+          <button type="button" class="secondary-button" id="btnLeadYes" onclick="document.getElementById('wantsToLead').value='true'; document.getElementById('leaderFields').style.display='flex'; this.style.fontWeight='bold'; document.getElementById('btnLeadNo').style.fontWeight='normal';">Ja, ich möchte es leiten</button>
+      <button type="button" class="secondary-button" id="btnLeadNo" style="font-weight: bold;" onclick="document.getElementById('wantsToLead').value='false'; document.getElementById('leaderFields').style.display='none'; this.style.fontWeight='bold'; document.getElementById('btnLeadYes').style.fontWeight='normal';">Nein, nur vorschlagen</button>
     </div>
     <input type="hidden" name="wants_to_lead" id="wantsToLead" value="false" />
   </div>
