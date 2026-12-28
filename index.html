@@ -114,6 +114,33 @@
               <label><input type="checkbox" name="proposal-grades" value="7" /> 7</label>
               <label><input type="checkbox" name="proposal-grades" value="8" /> 8</label>
             </fieldset>
+            <div class="lead-choice-box" style="margin: 12px 0;">
+    <span>Möchtest du dieses Projekt selbst leiten?</span>
+    <div style="display: flex; gap: 8px; margin-top: 6px;">
+      <button type="button" class="secondary-button" id="btnLeadYes">Ja, ich möchte es leiten</button>
+      <button type="button" class="secondary-button" id="btnLeadNo">Nein, nur vorschlagen</button>
+    </div>
+    <input type="hidden" name="wants_to_lead" id="wantsToLead" value="false" />
+  </div>
+
+  <div id="leaderFields" hidden style="display: none; flex-direction: column; gap: 10px; margin-bottom: 12px;">
+    <label class="grade-select">
+      <span>Dein Name</span>
+      <input type="text" name="leader_name" id="leaderName" maxlength="120" placeholder="Vor- und Nachname" />
+    </label>
+    <label class="grade-select">
+      <span>Dein Alter</span>
+      <input type="number" name="leader_age" id="leaderAge" min="8" max="25" placeholder="z. B. 14" />
+    </label>
+    <label class="grade-select">
+      <span>Deine Klasse</span>
+      <input type="text" name="leader_class" id="leaderClass" maxlength="20" placeholder="z. B. 8b" />
+    </label>
+    <label class="grade-select">
+      <span>Wer macht noch mit? (Namen & Klassen)</span>
+      <textarea name="co_leaders" id="coLeaders" rows="2" maxlength="500" placeholder="Falls weitere Schüler mitleiten..."></textarea>
+    </label>
+  </div>
             <button class="secondary-button" type="submit">Vorschlag einreichen</button>
             <span id="proposalMessage" role="status" aria-live="polite"></span>
           </form>
