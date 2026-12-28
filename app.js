@@ -553,29 +553,37 @@ async function submitProposal(event) {
   document.getElementById("wantsToLead").value = "false";
   const leaderFields = document.getElementById("leaderFields");
   if (leaderFields) leaderFields.style.display = "none";
-  setMessage(elements.proposalMessage, "Dein Projektvorschlag wurde an die Lehrkräfte gesendet.");
-  if (elements.proposalMessage) {
-    elements.proposalMessage.style.backgroundColor = "#dcfce7";
-    elements.proposalMessage.style.color = "#166534";
-    elements.proposalMessage.style.padding = "12px";
-    elements.proposalMessage.style.borderRadius = "8px";
-    elements.proposalMessage.style.fontWeight = "bold";
-    elements.proposalMessage.style.marginTop = "10px";
-  }
-
   const submitBtn = document.getElementById("proposalSubmitBtn");
   if (submitBtn) {
     submitBtn.textContent = "✓ Projektidee wurde abgeschickt!";
-    submitBtn.style.backgroundColor = "#16a34a";
-    submitBtn.style.color = "#ffffff";
+    submitBtn.style.setProperty("background", "#16a34a", "important");
+    submitBtn.style.setProperty("color", "#ffffff", "important");
     submitBtn.disabled = true;
+  }
 
-    setTimeout(() => {
+  const toast = document.getElementById("toast");
+  if (toast) {
+    toast.querySelector("strong").textContent = "Projektidee abgeschickt!";
+    toast.querySelector("small").textContent = "Dein Vorschlag wurde an die Lehrkräfte gesendet.";
+    toast.hidden = false;
+  }
+
+  if (elements.proposalMessage) {
+    elements.proposalMessage.hidden = false;
+    elements.proposalMessage.textContent = "✓ Deine Projektidee wurde erfolgreich an die Lehrkräfte abgeschickt!";
+    elements.proposalMessage.style.cssText = "display:block !important; background:#dcfce7 !important; color:#166534 !important; padding:12px; border-radius:8px; font-weight:bold; margin-top:10px;";
+  }
+
+  setTimeout(() => {
+    if (submitBtn) {
       submitBtn.textContent = "Vorschlag einreichen";
-      submitBtn.style.backgroundColor = "";
-      submitBtn.style.color = "";
+      submitBtn.style.removeProperty("background");
+      submitBtn.style.removeProperty("color");
       submitBtn.disabled = false;
-    }, 4000);
+    }
+    if (toast) toast.hidden = true;
+  }, 4500);
+    submitBtn.textContent = "✓ Projektidee wurd
   }
 }
 
