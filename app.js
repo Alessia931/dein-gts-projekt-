@@ -558,6 +558,20 @@ async function submitProposal(event) {
   const leaderFields = document.getElementById("leaderFields");
   if (leaderFields) leaderFields.style.display = "none";
   setMessage(elements.proposalMessage, "Dein Projektvorschlag wurde an die Lehrkräfte gesendet.");
+  const submitBtn = document.getElementById("proposalSubmitBtn");
+  if (submitBtn) {
+    submitBtn.textContent = "✓ Projektidee wurde abgeschickt!";
+    submitBtn.style.backgroundColor = "#16a34a";
+    submitBtn.style.color = "#ffffff";
+    submitBtn.disabled = true;
+
+    setTimeout(() => {
+      submitBtn.textContent = "Vorschlag einreichen";
+      submitBtn.style.backgroundColor = "";
+      submitBtn.style.color = "";
+      submitBtn.disabled = false;
+    }, 4000);
+  }
 }
   event.preventDefault();
   if (!state.session?.user) {
