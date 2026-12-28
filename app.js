@@ -554,6 +554,14 @@ async function submitProposal(event) {
   const leaderFields = document.getElementById("leaderFields");
   if (leaderFields) leaderFields.style.display = "none";
   setMessage(elements.proposalMessage, "Dein Projektvorschlag wurde an die Lehrkräfte gesendet.");
+  if (elements.proposalMessage) {
+    elements.proposalMessage.style.backgroundColor = "#dcfce7";
+    elements.proposalMessage.style.color = "#166534";
+    elements.proposalMessage.style.padding = "12px";
+    elements.proposalMessage.style.borderRadius = "8px";
+    elements.proposalMessage.style.fontWeight = "bold";
+    elements.proposalMessage.style.marginTop = "10px";
+  }
 
   const submitBtn = document.getElementById("proposalSubmitBtn");
   if (submitBtn) {
