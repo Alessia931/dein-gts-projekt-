@@ -573,35 +573,6 @@ async function submitProposal(event) {
     }, 4000);
   }
 }
-  event.preventDefault();
-  if (!state.session?.user) {
-    setMessage(elements.proposalMessage, "Bitte melde dich mit Microsoft an, um einen Vorschlag einzureichen.", "error");
-    return;
-  }
-  const formData = new FormData(event.currentTarget);
-  const grades = [...event.currentTarget.querySelectorAll('input[name="proposal-grades"]:checked')].map((input) => Number(input.value));
-  if (!grades.length) {
-    setMessage(elements.proposalMessage, "Bitte wähle mindestens eine Klassenstufe.", "error");
-    return;
-  }
-  const { error } = await supabaseClient.from("projects").insert({
-    id: crypto.randomUUID(),
-    name: String(formData.get("name")).trim(),
-    description: String(formData.get("description") || "").trim(),
-    grades,
-    halbjahr: state.semester,
-    max_capacity: 0,
-    is_active: false,
-    status: "pending",
-    proposed_by: getUser().id
-  });
-  if (error) {
-    setMessage(elements.proposalMessage, `Vorschlag konnte nicht gesendet werden: ${error.message}`, "error");
-    return;
-  }
-  event.currentTarget.reset();
-  setMessage(elements.proposalMessage, "Dein Projektvorschlag wurde an die Lehrkräfte gesendet.", "success");
-}
 
 async function reviewProposal(projectId, decision) {
   const update = decision === "approve"
