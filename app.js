@@ -583,8 +583,6 @@ async function submitProposal(event) {
     }
     if (toast) toast.hidden = true;
   }, 4500);
-    submitBtn.textContent = "✓ Projektidee wurd
-  }
 }
 
 async function reviewProposal(projectId, decision) {
