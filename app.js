@@ -811,7 +811,28 @@ function setupEventListeners() {
     else projectMedia.delete(projectId);
   renderProjects();
   });
+elements.projectGrid?.addEventListener("click", async (event) => {
+    const deleteProjectBtn = event.target.closest("[data-delete-project]");
+    if (!deleteProjectBtn || !state.isTeacher) return;
 
+    const projectId = deleteProjectBtn.dataset.deleteProject;
+    if (!confirm("Möchtest du dieses Projekt wirklich endgültig löschen?")) return;
+
+    if (supabaseClient) {
+      const { error } = await supabaseClient
+        .from("projects")
+        .delete()
+        .eq("id", projectId);
+
+      if (error) {
+        alert("Fehler beim Löschen: " + error.message);
+        return;
+      }
+    }
+
+    state.projects = (state.projects || []).filter((p) => String(p.id) !== String(projectId));
+    renderProjects();
+  });
   elements.projectGrid?.addEventListener("change", async (event) => {
     const input = event.target.closest("[data-media-project]");
     if (!input || !input.files?.length || !state.isTeacher) return;
