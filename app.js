@@ -507,7 +507,7 @@ async function createProject(event) {
 
 async function submitProposal(event) {
   event.preventDefault();
-  if (!getUser()) {
+  if (!state.session?.user) {
     setMessage(elements.proposalMessage, "Bitte melde dich mit Microsoft an, um einen Vorschlag einzureichen.", "error");
     return;
   }
