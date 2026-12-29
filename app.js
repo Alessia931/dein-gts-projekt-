@@ -929,6 +929,14 @@ function setupEventListeners() {
   renderProjects();
   });
 elements.projectGrid?.addEventListener("click", async (event) => {
+  const card = event.target.closest(".project-card");
+  if (card && !event.target.closest("button, input, label, video")) {
+    const btn = card.querySelector("[data-select-project]");
+    if (btn && !btn.disabled) {
+      btn.click();
+      return;
+    }
+  }
     const deleteProjectBtn = event.target.closest("[data-delete-project]");
     if (!deleteProjectBtn || !state.isTeacher) return;
 
