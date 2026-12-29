@@ -310,6 +310,10 @@ const { error } = await supabaseClient.auth.signInWithPassword({ email, password
 
 async function submitRegistration(event) {
   event.preventDefault();
+  const form = event.currentTarget;
+  const submitBtn = form.querySelector('button[type="submit"]');
+  const originalBtnText = submitBtn ? submitBtn.textContent : "Wünsche absenden";
+
   if (!supabaseClient) {
     setMessage(elements.registrationMessage, "Die Datenbank ist nicht konfiguriert. Bitte später erneut versuchen.", "error");
     return;
@@ -326,9 +330,10 @@ async function submitRegistration(event) {
     return;
   }
   const user = getUser();
+  const studentNameClean = elements.studentName?.value.trim();
   const payload = {
     user_id: user?.id || null,
-    schueler_name: user?.user_metadata?.full_name || user?.email || elements.studentName?.value.trim(),
+    schueler_name: user?.user_metadata?.full_name || user?.email || studentNameClean,
     klassenstufe: grade,
     halbjahr: state.semester,
     projekt_1_halbjahr_1: ids[0],
@@ -340,21 +345,79 @@ async function submitRegistration(event) {
     setMessage(elements.registrationMessage, "Bitte gib deinen Namen ein oder melde dich mit Microsoft an.", "error");
     return;
   }
+
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Wird geprüft & gespeichert …";
+  }
+
+  // Schutz im Testmodus: Prüfen, ob Name in diesem Halbjahr & dieser Klasse schon existiert
+  if (!user) {
+    const { data: existing } = await supabaseClient
+      .from("projekt_wuensche")
+      .select("id")
+      .eq("halbjahr", state.semester)
+      .eq("klassenstufe", grade)
+      .ilike("schueler_name", payload.schueler_name)
+      .maybeSingle();
+
+    if (existing) {
+      setMessage(elements.registrationMessage, `Für „${payload.schueler_name}“ (Klasse ${grade}) wurden in diesem Halbjahr bereits Wünsche eingereicht.`, "error");
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalBtnText;
+      }
+      return;
+    }
+  }
+
   setMessage(elements.registrationMessage, "Wünsche werden gespeichert …");
+
   const query = user
     ? supabaseClient.from("projekt_wuensche").upsert(payload, { onConflict: "user_id,halbjahr" })
     : supabaseClient.from("projekt_wuensche").insert(payload);
   const { error } = await query;
+
   if (error) {
     setMessage(elements.registrationMessage, `Speichern fehlgeschlagen: ${error.message}`, "error");
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = originalBtnText;
+    }
     return;
   }
-  setMessage(elements.registrationMessage, "Deine drei Wünsche wurden gespeichert. Danke!", "success");
-  if (!user) elements.registrationForm.reset();
-  else await loadStudentPreferences();
-  renderProjects();
-}
 
+  // Erfolg: Button grün färben und Bestätigung anzeigen
+  if (submitBtn) {
+    submitBtn.textContent = "✓ Wünsche gespeichert!";
+    submitBtn.style.setProperty("background", "#16a34a", "important");
+    submitBtn.style.setProperty("color", "#ffffff", "important");
+    submitBtn.disabled = true;
+  }
+
+  if (elements.registrationMessage) {
+    elements.registrationMessage.hidden = false;
+    elements.registrationMessage.textContent = "✓ Deine drei Projektwünsche wurden erfolgreich gespeichert!";
+    elements.registrationMessage.style.cssText = "display:block !important; background:#dcfce7 !important; color:#166534 !important; padding:12px; border-radius:8px; font-weight:bold; margin-top:10px;";
+  }
+
+  if (!user) {
+    form.reset();
+    setSelectedProjectIds([]);
+  } else {
+    await loadStudentPreferences();
+  }
+  renderProjects();
+
+  setTimeout(() => {
+    if (submitBtn) {
+      submitBtn.textContent = originalBtnText;
+      submitBtn.style.removeProperty("background");
+      submitBtn.style.removeProperty("color");
+      submitBtn.disabled = false;
+    }
+  }, 5000);
+}
 function renderTeacherProjects() {
   if (!elements.teacherProjectList) return;
   const assignedCounts = new Map();
