@@ -483,10 +483,36 @@ function renderAssignments() {
     return;
   }
   const assignableProjects = state.teacherProjects.filter((project) => project.status === "approved" && project.is_active);
-  elements.assignmentTable.innerHTML = `<table class="teacher-table"><thead><tr><th>Schüler:in</th><th>Klasse</th><th>1. Wunsch</th><th>2. Wunsch</th><th>3. Wunsch</th><th>Begründung</th><th>Zuteilung</th></tr></thead><tbody>${rows.map((row) => {
+  const currentSearch = document.querySelector("#assignmentSearch")?.value || "";
+  const currentGrade = document.querySelector("#assignmentGradeFilter")?.value || "all";
+
+  elements.assignmentTable.innerHTML = `
+    <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:14px;">
+      <input type="search" id="assignmentSearch" placeholder="Schüler:in suchen …" value="${escapeHtml(currentSearch)}" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; min-width:200px;">
+      <select id="assignmentGradeFilter" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px;">
+        <option value="all" ${currentGrade === "all" ? "selected" : ""}>Alle Klassen</option>
+        <option value="5" ${currentGrade === "5" ? "selected" : ""}>Klasse 5</option>
+        <option value="6" ${currentGrade === "6" ? "selected" : ""}>Klasse 6</option>
+        <option value="7" ${currentGrade === "7" ? "selected" : ""}>Klasse 7</option>
+        <option value="8" ${currentGrade === "8" ? "selected" : ""}>Klasse 8</option>
+        <option value="unassigned" ${currentGrade === "unassigned" ? "selected" : ""}>Noch nicht zugeteilt</option>
+      </select>
+      <button type="button" id="resetAllAssignmentsBtn" class="secondary-button" style="color:#dc2626; border-color:#dc2626; margin-left:auto;">Alle Zuteilungen zurücksetzen</button>
+    </div>
+    <table class="teacher-table"><thead><tr><th>Schüler:in</th><th>Klasse</th><th>1. Wunsch</th><th>2. Wunsch</th><th>3. Wunsch</th><th>Begründung</th><th>Zuteilung</th></tr></thead><tbody>${rows.map((row) => {
     const choices = [row.projekt_1_halbjahr_1, row.projekt_1_halbjahr_2, row.projekt_1_halbjahr_3];
     const reason = row.begruendung || "";
-    return `<tr><td>${escapeHtml(row.schueler_name || row.user_id || "Unbekannt")}</td><td>${escapeHtml(row.klassenstufe || "–")}</td>
+    const nameStr = String(row.schueler_name || row.user_id || "Unbekannt");
+    const gradeStr = String(row.klassenstufe || "");
+    const isUnassigned = !row.zugeteiltes_projekt;
+
+    const matchesSearch = !currentSearch || nameStr.toLowerCase().includes(currentSearch.toLowerCase());
+    const matchesGrade = currentGrade === "all"
+      || (currentGrade === "unassigned" && isUnassigned)
+      || gradeStr === currentGrade;
+    const hiddenStyle = (!matchesSearch || !matchesGrade) ? ' style="display:none;"' : "";
+
+    return `<tr${hiddenStyle}><td>${escapeHtml(nameStr)}</td><td>${escapeHtml(gradeStr || "–")}</td>
       ${choices.map((id) => `<td>${escapeHtml(projectTitle(id))}</td>`).join("")}
       <td>${reason ? `<span class="reason-highlight" title="${escapeHtml(reason)}">${escapeHtml(reason)}</span>` : "–"}</td>
       <td><select data-assignment="${escapeHtml(row.id)}"><option value="">Noch nicht zugeteilt</option>${assignableProjects.map((project) => {
@@ -496,6 +522,43 @@ function renderAssignments() {
       }
       ).join("")}</select></td></tr>`;
   }).join("")}</tbody></table>`;
+
+  const searchInput = document.querySelector("#assignmentSearch");
+  const gradeSelect = document.querySelector("#assignmentGradeFilter");
+  const resetBtn = document.querySelector("#resetAllAssignmentsBtn");
+
+  const applyFilter = () => {
+    const q = (searchInput?.value || "").toLowerCase();
+    const g = gradeSelect?.value || "all";
+    elements.assignmentTable.querySelectorAll("tbody tr").forEach((tr) => {
+      const nameText = tr.children[0]?.textContent.toLowerCase() || "";
+      const gradeText = tr.children[1]?.textContent.trim() || "";
+      const selectVal = tr.querySelector("select")?.value || "";
+      const okSearch = !q || nameText.includes(q);
+      const okGrade = g === "all" || (g === "unassigned" && !selectVal) || gradeText === g;
+      tr.style.display = (okSearch && okGrade) ? "" : "none";
+    });
+  };
+
+  searchInput?.addEventListener("input", applyFilter);
+  gradeSelect?.addEventListener("change", applyFilter);
+  resetBtn?.addEventListener("click", async () => {
+    if (!window.confirm(`Wirklich ALLE Zuteilungen im ${state.semester}. Halbjahr zurücksetzen?`)) return;
+    resetBtn.disabled = true;
+    resetBtn.textContent = "Wird zurückgesetzt …";
+    const { error } = await supabaseClient
+      .from("projekt_wuensche")
+      .update({ zugeteiltes_projekt: null })
+      .eq("halbjahr", state.semester);
+    if (error) {
+      setMessage(elements.assignmentMessage, `Zurücksetzen fehlgeschlagen: ${error.message}`, "error");
+      resetBtn.disabled = false;
+      resetBtn.textContent = "Alle Zuteilungen zurücksetzen";
+      return;
+    }
+    setMessage(elements.assignmentMessage, "Alle Zuteilungen wurden zurückgesetzt.", "success");
+    await loadTeacherDashboard();
+  });
 }
 
 async function loadTeacherDashboard() {
