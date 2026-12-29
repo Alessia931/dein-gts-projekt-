@@ -120,6 +120,7 @@ function renderProjects() {
       <div class="project-body">
         <div class="project-card__topline"><span class="project-grade">Klassen ${escapeHtml(grades)}</span>${selected ? '<span class="selected-badge">Ausgewählt</span>' : ""}</div>
         <h3>${escapeHtml(project.name)}</h3>
+        ${project.teacher_name ? `<p class="project-teacher" style="font-size: 0.9rem; color: #555; margin: 4px 0 8px;"><strong>Leitung:</strong> ${escapeHtml(project.teacher_name)}</p>` : ""}
         <p class="project-description">${escapeHtml(description)}</p>
         <button type="button" class="secondary-button project-select" data-select-project="${escapeHtml(project.id)}" ${!selected && selectedCount() >= 3 ? "disabled" : ""}>${selected ? "Auswahl entfernen" : "Als Wunsch wählen"}</button>
 ${state.isTeacher ? `
@@ -615,6 +616,7 @@ async function createProject(event) {
   const { error } = await supabaseClient.from("projects").insert({
     id: crypto.randomUUID(),
     name: String(formData.get("name")).trim(),
+    teacher_name: String(formData.get("teacher_name") || "").trim() || null,
     description: String(formData.get("description") || "").trim(),
     grades,
     halbjahr: Number(formData.get("halbjahr") || state.semester),
