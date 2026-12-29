@@ -508,9 +508,11 @@ async function createProject(event) {
 
 async function submitProposal(event) {
   event.preventDefault();
+  const form = event.currentTarget;
+  const submitBtn = form.querySelector('button[type="submit"]');
 
-  const formData = new FormData(event.currentTarget);
-  const grades = [...event.currentTarget.querySelectorAll('input[name="proposal-grades"]:checked')].map((el) => Number(el.value));
+  const formData = new FormData(form);
+  const grades = [...form.querySelectorAll('input[name="proposal-grades"]:checked')].map((el) => Number(el.value));
   if (!grades.length) {
     setMessage(elements.proposalMessage, "Bitte wähle mindestens eine Klassenstufe.", "error");
     return;
@@ -525,6 +527,11 @@ async function submitProposal(event) {
   if (wantsToLead && (!leaderName || !leaderAgeRaw || !leaderClass)) {
     setMessage(elements.proposalMessage, "Bitte gib Name, Alter und Klasse an, wenn du das Projekt leiten möchtest.", "error");
     return;
+  }
+
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Wird eingereicht …";
   }
 
   const { error } = await supabaseClient.from("projects").insert({
@@ -546,33 +553,28 @@ async function submitProposal(event) {
 
   if (error) {
     setMessage(elements.proposalMessage, `Vorschlag konnte nicht gesendet werden: ${error.message}`, "error");
-    if (error) {
-    alert("Fehler: " + error.message);
-    setMessage(elements.proposalMessage, `Vorschlag konnte nicht gesendet werden: ${error.message}`, "error");
-    return;
-  }
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Vorschlag einreichen";
+    }
     return;
   }
 
-  event.currentTarget.reset();
-  document.getElementById("wantsToLead").value = "false";
+  form.reset();
+  const wantsInput = document.getElementById("wantsToLead");
+  if (wantsInput) wantsInput.value = "false";
   const leaderFields = document.getElementById("leaderFields");
   if (leaderFields) leaderFields.style.display = "none";
-  const submitBtn = document.getElementById("proposalSubmitBtn");
+
+  // Button grün färben und Bestätigung anzeigen
   if (submitBtn) {
-    submitBtn.textContent = "✓ Projektidee wurde abgeschickt!";
+    submitBtn.textContent = "✓ Vorschlag eingereicht!";
     submitBtn.style.setProperty("background", "#16a34a", "important");
     submitBtn.style.setProperty("color", "#ffffff", "important");
     submitBtn.disabled = true;
   }
 
-  const toast = document.getElementById("toast");
-  if (toast) {
-    toast.querySelector("strong").textContent = "Projektidee abgeschickt!";
-    toast.querySelector("small").textContent = "Dein Vorschlag wurde an die Lehrkräfte gesendet.";
-    toast.hidden = false;
-  }
-
+  // Zusätzliche grüne Hinweisbox unter dem Formular
   if (elements.proposalMessage) {
     elements.proposalMessage.hidden = false;
     elements.proposalMessage.textContent = "✓ Deine Projektidee wurde erfolgreich an die Lehrkräfte abgeschickt!";
@@ -586,10 +588,8 @@ async function submitProposal(event) {
       submitBtn.style.removeProperty("color");
       submitBtn.disabled = false;
     }
-    if (toast) toast.hidden = true;
-  }, 4500);
+  }, 5000);
 }
-
 async function reviewProposal(projectId, decision) {
   const update = decision === "approve"
     ? { status: "approved", is_active: true, max_capacity: 15 }
