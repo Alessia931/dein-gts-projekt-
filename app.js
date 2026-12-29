@@ -546,6 +546,11 @@ async function submitProposal(event) {
 
   if (error) {
     setMessage(elements.proposalMessage, `Vorschlag konnte nicht gesendet werden: ${error.message}`, "error");
+    if (error) {
+    alert("Fehler: " + error.message);
+    setMessage(elements.proposalMessage, `Vorschlag konnte nicht gesendet werden: ${error.message}`, "error");
+    return;
+  }
     return;
   }
 
