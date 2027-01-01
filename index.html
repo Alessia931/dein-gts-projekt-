@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Dein GTS Projekt</title>
-    <meta name="description" content="Entdecke GTS-Projekte und wähle deine Favoriten für das Schuljahr 2026/27." />
+    <meta name="description" content="Entdecke GTS-Projekte und wähle deine Favoriten für das aktuelle Schuljahr." />
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="styles.css" />
   </head>
@@ -27,18 +27,15 @@
     <main>
       <section class="hero">
         <div class="hero-copy">
-          <span class="eyebrow">Schuljahr 2026 / 2027</span>
+          <span class="eyebrow">Schuljahr <span id="currentSchoolYear">–</span></span>
           <h1>Finde dein <em>neues Projekt.</em></h1>
           <p>Entdecke die Projekte und wähle deine drei Favoriten.</p>
           <p class="demo-notice"><strong>Hinweis:</strong> Lehrkräfte sehen echte Wünsche nur mit einem von der Schul-IT freigeschalteten Lehrkraft-Konto.</p>
         </div>
         <div class="year-card" aria-label="Anmeldezeitraum">
-          <span class="year-card-label">Anmeldung bis</span>
-          <strong>18. September</strong>
-          <div class="year-card-progress">
-            <span></span>
-          </div>
-          <small>Anmeldung für 14 Tage geöffnet</small>
+          <span class="year-card-label">Wahl endet am</span>
+          <strong id="votingDeadlineLabel">–</strong>
+          <small id="deadlineCountdown" aria-live="polite">Enddatum wird geladen …</small>
         </div>
       </section>
 
@@ -224,7 +221,6 @@
             <h2>Projektverwaltung &amp; Zuteilung</h2>
           </div>
           <div class="teacher-actions">
-            <button class="microsoft-button" id="teacherLoginButton" type="button">Mit Lehrkraft-Konto anmelden</button>
             <button class="secondary-button" id="refreshTeacher" type="button" hidden>Aktualisieren</button>
             <button class="secondary-button" id="showQrButton" type="button">QR-Code für die Wahl</button>
             <button class="secondary-button" id="printRostersButton" type="button" hidden>Alle Listen drucken</button>
@@ -237,6 +233,13 @@
           </div>
         </div>
         <p class="teacher-intro" id="teacherStatus">Nur von der Schul-IT freigeschaltete Lehrkraft-Konten können Anmeldungen und Zuteilungen sehen.</p>
+        <form class="teacher-login-form" id="teacherLoginForm" hidden>
+          <h3>Lehrkraft-Login</h3>
+          <label class="grade-select"><span>E-Mail-Adresse</span><input type="email" name="email" id="teacherEmail" autocomplete="username" required /></label>
+          <label class="grade-select"><span>Passwort</span><input type="password" name="password" id="teacherPassword" autocomplete="current-password" required /></label>
+          <button class="microsoft-button" id="teacherLoginSubmit" type="submit">Anmelden</button>
+          <p class="form-message" id="teacherLoginMessage" role="alert" aria-live="assertive"></p>
+        </form>
         <div class="teacher-dashboard" id="teacherDashboard" hidden>
           <div class="election-control">
             <label class="toggle-label"><input type="checkbox" id="electionOpenToggle"> <strong>Wahl geöffnet</strong></label>

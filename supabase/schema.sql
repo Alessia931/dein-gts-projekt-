@@ -254,20 +254,17 @@ drop policy if exists "Teachers can manage election status" on public.gts_settin
 create policy "Teachers can manage election status"
   on public.gts_settings for update to authenticated
   using (
-    auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
-    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+    auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
   )
   with check (
-    auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
-    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+    auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
   );
 
 drop policy if exists "Teachers can read all projects" on public.projects;
 create policy "Teachers can read all projects"
   on public.projects for select to authenticated
   using (
-    auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
-    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+    auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
   );
 
 drop policy if exists "Students can propose projects" on public.projects;
@@ -286,7 +283,6 @@ create policy "Teachers can create projects"
   on public.projects for insert to authenticated
   with check (
     status = 'approved'
-    and auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
     and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
   );
 
@@ -294,12 +290,10 @@ drop policy if exists "Teachers can update projects" on public.projects;
 create policy "Teachers can update projects"
   on public.projects for update to authenticated
   using (
-    auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
-    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+    auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
   )
   with check (
-    auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
-    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+    auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
   );
 
 drop policy if exists "Students can read only their own preferences" on public.projekt_wuensche;
@@ -314,8 +308,7 @@ drop policy if exists "Teachers can read all preferences" on public.projekt_wuen
 create policy "Teachers can read all preferences"
   on public.projekt_wuensche for select to authenticated
   using (
-    auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
-    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+    auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
   );
 
 drop policy if exists "Students can insert only their own preferences" on public.projekt_wuensche;
@@ -362,12 +355,10 @@ drop policy if exists "Teachers can assign projects" on public.projekt_wuensche;
 create policy "Teachers can assign projects"
   on public.projekt_wuensche for update to authenticated
   using (
-    auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
-    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+    auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
   )
   with check (
-    auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
-    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+    auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
   );
 
 drop policy if exists "Teachers can add late students" on public.projekt_wuensche;
@@ -375,7 +366,6 @@ create policy "Teachers can add late students"
   on public.projekt_wuensche for insert to authenticated
   with check (
     user_id is null
-    and auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
     and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
   );
 
@@ -383,8 +373,7 @@ drop policy if exists "Teachers can delete school-year records" on public.projek
 create policy "Teachers can delete school-year records"
   on public.projekt_wuensche for delete to authenticated
   using (
-    auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
-    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+    auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
   );
 
 grant select on public.projects to anon, authenticated;
@@ -425,8 +414,7 @@ declare
   project_capacity integer;
   election_accepting boolean := false;
   is_teacher boolean := (
-    auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
-    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+    auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
   );
   choices_changed boolean := tg_op = 'INSERT';
 begin
@@ -588,8 +576,7 @@ security definer
 set search_path = public, pg_temp
 as $$
 begin
-  if auth.jwt() -> 'app_metadata' ->> 'provider' is distinct from 'azure'
-    or auth.jwt() -> 'app_metadata' ->> 'role' is distinct from 'teacher' then
+  if auth.jwt() -> 'app_metadata' ->> 'role' is distinct from 'teacher' then
     raise exception 'Only school-authorized teachers can reset the school year';
   end if;
   if p_confirmation is distinct from 'SCHULJAHR ZURÜCKSETZEN' then

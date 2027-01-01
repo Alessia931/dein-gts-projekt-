@@ -1,3 +1,7 @@
+const CONFIG = Object.freeze({
+  votingDeadline: "2027-09-18T23:59:59+02:00"
+});
+
 const projectPalette = ["#e6f3ee", "#f7eee2", "#e9eff8", "#f5e8eb", "#eff1df", "#e9e7f5"];
 const knownProjects = new Map((Array.isArray(window.initialProjects) ? window.initialProjects : []).map((project) => [project.id, project]));
 const projectIcons = { football: "⚽", robotics: "🤖", theater: "🎭", art: "🎨", environment: "🌱", coding: "⌨", basketball: "🏀", music: "🎵", debate: "🗣" };
@@ -17,6 +21,8 @@ const state = {
   teacherProjects: [],
   session: null,
   isTeacher: false,
+  showTeacherLogin: false,
+  isSigningIn: false,
   loadingProjects: false,
   automaticAssignmentRunning: false,
   electionOpen: false
@@ -41,7 +47,11 @@ const elements = {
   signOutButton: document.querySelector("#signOutButton"),
   teacherSection: document.querySelector("#teacherDashboard"),
   teacherPage: document.querySelector("#lehrerbereich"),
-  teacherLoginButton: document.querySelector("#teacherLoginButton"),
+  teacherLoginForm: document.querySelector("#teacherLoginForm"),
+  teacherLoginEmail: document.querySelector("#teacherEmail"),
+  teacherLoginPassword: document.querySelector("#teacherPassword"),
+  teacherLoginSubmit: document.querySelector("#teacherLoginSubmit"),
+  teacherLoginMessage: document.querySelector("#teacherLoginMessage"),
   teacherStatus: document.querySelector("#teacherStatus"),
   teacherSemester: document.querySelector("#teacherSemester"),
   teacherProjectForm: document.querySelector("#teacherProjectForm"),
@@ -68,8 +78,66 @@ const elements = {
   submissionConfirmation: document.querySelector("#submissionConfirmation"),
   main: document.querySelector("main"),
   proposalForm: document.querySelector("#projectProposalForm"),
-  proposalMessage: document.querySelector("#proposalMessage")
+  proposalMessage: document.querySelector("#proposalMessage"),
+  currentSchoolYear: document.querySelector("#currentSchoolYear"),
+  votingDeadlineLabel: document.querySelector("#votingDeadlineLabel"),
+  deadlineCountdown: document.querySelector("#deadlineCountdown")
 };
+
+function getVotingDeadline() {
+  const deadline = new Date(CONFIG.votingDeadline);
+  if (Number.isNaN(deadline.getTime())) {
+    throw new Error("CONFIG.votingDeadline ist kein gültiges Datum.");
+  }
+  return deadline;
+}
+
+function isDeadlinePassed(now = new Date()) {
+  return now.getTime() > getVotingDeadline().getTime();
+}
+
+function isElectionOpen() {
+  return state.electionOpen && !isDeadlinePassed();
+}
+
+function renderSchoolYearAndDeadline(now = new Date()) {
+  const year = now.getFullYear();
+  const schoolYearStart = now.getMonth() >= 7 ? year : year - 1;
+  if (elements.currentSchoolYear) {
+    elements.currentSchoolYear.textContent = `${schoolYearStart} / ${schoolYearStart + 1}`;
+  }
+
+  const deadline = getVotingDeadline();
+  if (elements.votingDeadlineLabel) {
+    elements.votingDeadlineLabel.textContent = new Intl.DateTimeFormat("de-DE", {
+      day: "numeric",
+      month: "long",
+      year: "numeric"
+    }).format(deadline);
+  }
+  if (elements.deadlineCountdown) {
+    if (now.getTime() > deadline.getTime()) {
+      elements.deadlineCountdown.textContent = "Der Wahlzeitraum ist beendet.";
+    } else {
+      const remainingDays = Math.ceil((deadline.getTime() - now.getTime()) / 86400000);
+      elements.deadlineCountdown.textContent = remainingDays === 0
+        ? "Heute ist der letzte Wahltag."
+        : `Noch ${remainingDays} ${remainingDays === 1 ? "Tag" : "Tage"} bis zum Ende der Wahl.`;
+    }
+  }
+}
+
+function refreshDeadlineUi() {
+  renderSchoolYearAndDeadline();
+  if (elements.electionOpenToggle) {
+    elements.electionOpenToggle.checked = isElectionOpen();
+    elements.electionOpenToggle.disabled = isDeadlinePassed();
+  }
+  if (elements.electionStatus && isDeadlinePassed()) {
+    elements.electionStatus.textContent = "Die Wahl ist wegen des erreichten Enddatums beendet.";
+  }
+  renderProjects();
+}
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -230,9 +298,14 @@ ${state.isTeacher ? `
   if (counter) counter.textContent = `${selectedCount()} von 3 Wünschen ausgewählt`;
   if (elements.registrationForm) {
     const preferenceFields = document.querySelector("#preferenceFields");
-    if (preferenceFields) preferenceFields.disabled = !supabaseClient || !state.electionOpen;
+    if (preferenceFields) preferenceFields.disabled = !supabaseClient || !isElectionOpen();
   }
-  if (elements.electionClosed) elements.electionClosed.hidden = state.electionOpen;
+  if (elements.electionClosed) {
+    elements.electionClosed.hidden = isElectionOpen();
+    elements.electionClosed.textContent = isDeadlinePassed()
+      ? "Die Projektwahl ist bereits beendet."
+      : "Die Projektwahl ist derzeit geschlossen.";
+  }
 }
 
 async function fetchStudentProjects() {
@@ -315,33 +388,57 @@ function updateAuthUi() {
     const nameLabel = document.querySelector("#studentNameField");
     if (nameLabel) nameLabel.hidden = false;
   }
-  if (elements.teacherPage) elements.teacherPage.hidden = !state.isTeacher;
+  if (elements.teacherPage) elements.teacherPage.hidden = !state.isTeacher && !state.showTeacherLogin;
   if (elements.teacherSection) elements.teacherSection.hidden = !state.isTeacher;
-  if (elements.teacherLoginButton) {
-    elements.teacherLoginButton.textContent = state.isTeacher ? "Zum Lehrerbereich" : "Lehrer-Login";
-  }
+  if (elements.teacherLoginForm) elements.teacherLoginForm.hidden = state.isTeacher;
 }
 
 async function handleAuthSession(session) {
   state.session = session;
-  state.isTeacher = session?.user?.app_metadata?.role === "teacher"
-    && session?.user?.app_metadata?.provider === "azure";
+  state.isTeacher = session?.user?.app_metadata?.role === "teacher";
   updateAuthUi();
   await Promise.all([fetchStudentProjects(), fetchElectionStatus(state.semester)]);
   await loadStudentPreferences();
   if (state.isTeacher) await loadTeacherDashboard();
 }
 
-async function signIn() {
+async function signIn(event) {
+  event?.preventDefault();
+  if (state.isSigningIn) return;
+  if (!elements.teacherLoginForm?.reportValidity()) return;
   if (!supabaseClient) {
-    setMessage(elements.registrationMessage, "Die Supabase-Konfiguration fehlt.", "error");
+    setMessage(elements.teacherLoginMessage, "Die Supabase-Konfiguration fehlt.", "error");
     return;
   }
-  const email = prompt("Lehrer E-Mail-Adresse:");
-const password = prompt("Passwort:");
-if (!email || !password) return;
-const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
-  if (error) setMessage(elements.registrationMessage, `Anmeldung fehlgeschlagen: ${error.message}`, "error");
+  const email = cleanText(elements.teacherLoginEmail?.value);
+  const password = elements.teacherLoginPassword?.value || "";
+  state.isSigningIn = true;
+  if (elements.teacherLoginSubmit) elements.teacherLoginSubmit.disabled = true;
+  setMessage(elements.teacherLoginMessage, "Anmeldung läuft …");
+  try {
+    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+    if (error) {
+      if (elements.teacherLoginPassword) elements.teacherLoginPassword.value = "";
+      setMessage(elements.teacherLoginMessage, "E-Mail oder Passwort falsch. Bitte erneut versuchen.", "error");
+      return;
+    }
+    const isAuthorizedTeacher = data.user?.app_metadata?.role === "teacher";
+    if (!isAuthorizedTeacher) {
+      if (elements.teacherLoginPassword) elements.teacherLoginPassword.value = "";
+      await supabaseClient.auth.signOut();
+      setMessage(elements.teacherLoginMessage, "Dieses Konto hat keine von der Schule freigeschaltete Lehrkraftrolle.", "error");
+      return;
+    }
+    if (elements.teacherLoginPassword) elements.teacherLoginPassword.value = "";
+    state.showTeacherLogin = true;
+    await handleAuthSession(data.session);
+  } catch (error) {
+    if (elements.teacherLoginPassword) elements.teacherLoginPassword.value = "";
+    setMessage(elements.teacherLoginMessage, "Anmeldung fehlgeschlagen. Bitte prüfe deine Verbindung und versuche es erneut.", "error");
+  } finally {
+    state.isSigningIn = false;
+    if (elements.teacherLoginSubmit) elements.teacherLoginSubmit.disabled = false;
+  }
 }
 
 async function submitRegistration(event) {
@@ -351,8 +448,10 @@ async function submitRegistration(event) {
     setMessage(elements.registrationMessage, "Die Datenbank ist nicht konfiguriert. Bitte später erneut versuchen.", "error");
     return;
   }
-  if (!state.electionOpen) {
-    setMessage(elements.registrationMessage, "Die Projektwahl ist bereits beendet.", "error");
+  if (!isElectionOpen()) {
+    setMessage(elements.registrationMessage, isDeadlinePassed()
+      ? "Die Projektwahl ist bereits beendet."
+      : "Die Projektwahl ist derzeit geschlossen.", "error");
     renderProjects();
     return;
   }
@@ -696,10 +795,13 @@ async function loadTeacherDashboard() {
   state.submissions = submissionsResult.data || [];
   state.semester = semester;
   state.electionOpen = electionResult.data?.election_open === true;
-  if (elements.electionOpenToggle) elements.electionOpenToggle.checked = state.electionOpen;
-  if (elements.electionStatus) elements.electionStatus.textContent = state.electionOpen
-    ? "Die Wahl ist geöffnet."
-    : "Die Wahl ist geschlossen.";
+  if (elements.electionOpenToggle) {
+    elements.electionOpenToggle.checked = isElectionOpen();
+    elements.electionOpenToggle.disabled = isDeadlinePassed();
+  }
+  if (elements.electionStatus) elements.electionStatus.textContent = isDeadlinePassed()
+    ? "Die Wahl ist wegen des erreichten Enddatums beendet."
+    : state.electionOpen ? "Die Wahl ist geöffnet." : "Die Wahl ist geschlossen.";
   elements.semesterButtons.forEach((button) => {
     const active = Number(button.dataset.semester) === semester;
     button.setAttribute("aria-pressed", String(active));
@@ -719,12 +821,21 @@ async function loadTeacherDashboard() {
 
 async function setElectionOpen(isOpen) {
   if (!state.isTeacher || !supabaseClient) return;
+  if (isOpen && isDeadlinePassed()) {
+    if (elements.electionOpenToggle) {
+      elements.electionOpenToggle.checked = false;
+      elements.electionOpenToggle.disabled = true;
+    }
+    setMessage(elements.teacherStatus, "Das konfigurierte Enddatum ist erreicht. Die Wahl kann nicht wieder geöffnet werden.", "error");
+    renderProjects();
+    return;
+  }
   if (elements.electionOpenToggle) elements.electionOpenToggle.disabled = true;
   const { error } = await supabaseClient.from("gts_settings")
     .update({ election_open: isOpen })
     .eq("halbjahr", state.semester);
   if (error) {
-    if (elements.electionOpenToggle) elements.electionOpenToggle.checked = state.electionOpen;
+    if (elements.electionOpenToggle) elements.electionOpenToggle.checked = isElectionOpen();
     setMessage(elements.teacherStatus, `Wahlstatus konnte nicht geändert werden: ${error.message}`, "error");
   } else {
     state.electionOpen = isOpen;
@@ -1171,12 +1282,10 @@ function setupEventListeners() {
       if (state.isTeacher) {
         elements.teacherSection?.scrollIntoView({ behavior: "smooth" });
       } else {
-        if (elements.roleFeedback) {
-          elements.roleFeedback.textContent = getUser()
-            ? "Dieses Konto hat keine von der Schule vergebene Lehrkraftrolle."
-            : "Bitte melde dich mit deinem Schul-Microsoft-Konto an. Der Zugang wird von der Schule verwaltet.";
-        }
-        if (!getUser()) await signIn();
+        state.showTeacherLogin = true;
+        updateAuthUi();
+        elements.teacherPage?.scrollIntoView({ behavior: "smooth" });
+        window.setTimeout(() => elements.teacherLoginEmail?.focus(), 250);
       }
       return;
     }
@@ -1302,16 +1411,11 @@ elements.projectGrid?.addEventListener("click", async (event) => {
     renderProjects();
   }));
   elements.registrationForm?.addEventListener("submit", submitRegistration);
-  elements.signInButton?.addEventListener("click", signIn);
   elements.signOutButton?.addEventListener("click", async () => {
     const { error } = await supabaseClient.auth.signOut();
     if (error) setMessage(elements.registrationMessage, `Abmeldung fehlgeschlagen: ${error.message}`, "error");
   });
-  elements.teacherLoginButton?.addEventListener("click", async () => {
-    if (state.isTeacher) elements.teacherSection?.scrollIntoView({ behavior: "smooth" });
-    else if (!getUser()) await signIn();
-    else setMessage(elements.teacherStatus, "Dieses Konto hat keine Lehrkraftrolle.", "error");
-  });
+  elements.teacherLoginForm?.addEventListener("submit", signIn);
   elements.teacherSemester?.addEventListener("change", loadTeacherDashboard);
   elements.electionOpenToggle?.addEventListener("change", (event) => setElectionOpen(event.currentTarget.checked));
   elements.automaticAssignmentButton?.addEventListener("click", runAutomaticAssignment);
@@ -1370,7 +1474,9 @@ async function loadStoredProjectMedia() {
 async function initialize() {
   setupEventListeners();
   updateAuthUi();
+  renderSchoolYearAndDeadline();
   renderProjects();
+  window.setInterval(refreshDeadlineUi, 60000);
   if (!supabaseClient) {
     setMessage(elements.registrationMessage, "Supabase ist noch nicht konfiguriert.", "error");
     return;

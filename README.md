@@ -23,10 +23,10 @@ geschützten Dashboard.
    dieses Projekts enthalten. Diese Werte dürfen im Browser stehen. Niemals den
    `service_role`-Key oder ein Microsoft-App-Secret veröffentlichen.
 5. Die Schul-IT muss Lehrkräften vertrauenswürdig `app_metadata.role = teacher`
-   zuweisen. Der Azure-Anbieter muss in den Auth-Metadaten als `provider =
-   azure` ausgewiesen sein. Die Rolle darf nicht aus bearbeitbaren
-   Benutzermetadaten oder aus einem Formular stammen. Nur solche Konten können
-   Projekte verwalten und Schülerdaten lesen; die Datenbank prüft den Zugriff
+   zuweisen. Die Rolle darf nicht aus bearbeitbaren Benutzermetadaten oder aus
+   einem Formular stammen. Konten mit dieser vertrauenswürdig gesetzten Rolle
+   können sich mit ihrer eingerichteten Authentifizierung anmelden und Projekte
+   verwalten sowie Schülerdaten lesen; die Datenbank prüft den Zugriff
    zusätzlich zur Website-Oberfläche mit RLS.
 6. Prüfen: Projektlisten sind öffentlich nur für freigegebene aktive Projekte
    lesbar. Schülerkonten können nur die eigenen Wünsche lesen und bearbeiten.
@@ -36,6 +36,9 @@ geschützten Dashboard.
 
 ## Funktionen
 
+- Wahl-Enddatum und dynamische Schuljahresanzeige werden oben in `app.js` über
+  `CONFIG.votingDeadline` verwaltet. Das Formular wird nach diesem Datum
+  automatisch geschlossen; das Schuljahr wechselt jeweils im August.
 - Schüler*innen geben Name, Klasse und drei Wünsche ohne Passwort ab. Diese
   öffentlichen Einträge sind nur einfügbar und können von Schüler*innen nicht
   gelesen oder geändert werden. Die Namens-/Klassenprüfung verhindert gleiche
