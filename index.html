@@ -88,6 +88,9 @@
             <div>
               <span class="section-kicker">Projektangebote</span>
               <h2>Finde dein Projekt</h2>
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 16px; margin:12px 0 16px; font-size:0.95rem; color:#334155;">
+  <strong>So funktioniert die Wahl:</strong> 1. Klassenstufe wählen &nbsp;→&nbsp; 2. Drei verschiedene Projekte antippen &nbsp;→&nbsp; 3. Wünsche unten absenden
+</div>
             </div>
             <div class="grade-filter" role="group" aria-label="Nach Klassenstufe filtern">
               <button class="filter-button active" type="button" data-grade="all">Alle Klassen</button>
@@ -114,8 +117,34 @@
               <label><input type="checkbox" name="proposal-grades" value="7" /> 7</label>
               <label><input type="checkbox" name="proposal-grades" value="8" /> 8</label>
             </fieldset>
-            <button class="secondary-button" type="submit">Vorschlag einreichen</button>
-            <span id="proposalMessage" role="status" aria-live="polite"></span>
+            <div class="lead-choice-box" style="margin: 12px 0;">
+    <span>Möchtest du dieses Projekt selbst leiten?</span>
+    <div style="display: flex; gap: 8px; margin-top: 6px;">
+          <button type="button" class="secondary-button" id="btnLeadYes" onclick="document.getElementById('wantsToLead').value='true'; document.getElementById('leaderFields').style.display='flex'; this.style.fontWeight='bold'; document.getElementById('btnLeadNo').style.fontWeight='normal';">Ja, ich möchte es leiten</button>
+      <button type="button" class="secondary-button" id="btnLeadNo" style="font-weight: bold;" onclick="document.getElementById('wantsToLead').value='false'; document.getElementById('leaderFields').style.display='none'; this.style.fontWeight='bold'; document.getElementById('btnLeadYes').style.fontWeight='normal';">Nein, nur vorschlagen</button>
+    </div>
+    <input type="hidden" name="wants_to_lead" id="wantsToLead" value="false" />
+  </div>
+
+  <div id="leaderFields" style="display: none; flex-direction: column; gap: 10px; margin-bottom: 12px;">
+    <label class="grade-select">
+      <span>Dein Name</span>
+      <input type="text" name="leader_name" id="leaderName" maxlength="120" placeholder="Vor- und Nachname" />
+    </label>
+    <label class="grade-select">
+      <span>Dein Alter</span>
+      <input type="number" name="leader_age" id="leaderAge" min="8" max="25" placeholder="z. B. 14" />
+    </label>
+    <label class="grade-select">
+      <span>Deine Klasse</span>
+      <input type="text" name="leader_class" id="leaderClass" maxlength="20" placeholder="z. B. 8b" />
+    </label>
+    <label class="grade-select">
+      <span>Wer macht noch mit? (Namen & Klassen)</span>
+      <textarea name="co_leaders" id="coLeaders" rows="2" maxlength="500" placeholder="Falls weitere Schüler mitleiten..."></textarea>
+    </label>
+  </div>
+          <button class="secondary-button" id="proposalSubmitBtn" type="submit">Vorschlag einreichen</button><span id="proposalMessage" role="status" aria-live="polite"></span>
           </form>
         </div>
 
@@ -216,6 +245,7 @@
           <form class="project-create-form" id="teacherProjectForm">
             <h3>Projekt anlegen</h3>
             <label class="grade-select"><span>Titel</span><input name="name" maxlength="100" required /></label>
+            <label class="grade-select"><span>Leitende Lehrkraft</span><input type="text" name="teacher_name" maxlength="100" required placeholder="z. B. Frau Müller / Herr Schmidt" /></label>
             <label class="grade-select"><span>Beschreibung</span><textarea name="description" maxlength="1000" rows="2"></textarea></label>
             <label class="grade-select"><span>Raum / Treffpunkt</span><input name="room" maxlength="100" placeholder="z. B. Raum 12" /></label>
             <fieldset class="grade-checks">
@@ -266,6 +296,9 @@
         <p class="teacher-notice">Zugriff auf echte Schülerdaten ist durch Supabase Row Level Security auf Konten mit der von der Schul-IT gesetzten Rolle <code>teacher</code> beschränkt.</p>
       </section>
     </main>
+    <footer style="margin-top:48px; padding:20px 16px; border-top:1px solid #e2e8f0; text-align:center; font-size:0.85rem; color:#64748b;">
+  <p><strong>Datenschutz- & Schulhinweis:</strong> Dieses Portal dient ausschließlich der internen Projektwahl am <strong>Carl-Bosch-Gymnasium</strong>. Eingegebene Namen, Klassenstufen und Projektwünsche werden verschlüsselt gespeichert, sind nur für die zuständigen Lehrkräfte einsehbar und werden nach Abschluss der Zuteilung bzw. des Schuljahres gelöscht.</p>
+</footer>
 
     <footer class="site-footer">
       <p>Die Daten werden ausschließlich schulintern für die GTS-Projektzuteilung gespeichert und nach Abschluss der Zuteilung durch die Schule gelöscht.</p>
@@ -290,8 +323,8 @@
       </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="supabase-config.js"></script>
-    <script src="app.js"></script>
-  </body>
+        <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+  <script src="app.js?v=26"></script>
+</body>
 </html>

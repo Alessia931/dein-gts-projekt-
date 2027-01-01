@@ -105,14 +105,14 @@ function getUser() {
   return state.session?.user || null;
 }
 
+let selectedProjectIds = ["", "", ""];
+
 function getSelectedProjectIds() {
-  return elements.choiceFields.map((field) => field?.value || "");
+  return [...selectedProjectIds];
 }
 
 function setSelectedProjectIds(ids = []) {
-  elements.choiceFields.forEach((field, index) => {
-    if (field) field.value = ids[index] || "";
-  });
+  selectedProjectIds = [ids[0] || "", ids[1] || "", ids[2] || ""];
   renderProjects();
 }
 
@@ -144,12 +144,16 @@ function renderProjects() {
       <div class="project-body">
         <div class="project-card__topline"><span class="project-grade">Klassen ${escapeHtml(grades)}</span>${selected ? '<span class="selected-badge">Ausgewählt</span>' : ""}</div>
         <h3>${escapeHtml(project.name)}</h3>
+        ${project.teacher_name ? `<p class="project-teacher" style="font-size: 0.9rem; color: #555; margin: 4px 0 8px;"><strong>Leitung:</strong> ${escapeHtml(project.teacher_name)}</p>` : ""}
         <p class="project-description">${escapeHtml(description)}</p>
         <button type="button" class="secondary-button project-select" data-select-project="${escapeHtml(project.id)}" ${!selected && selectedCount() >= 3 ? "disabled" : ""}>${selected ? "Auswahl entfernen" : "Als Wunsch wählen"}</button>
-        <label class="media-upload">
-          <input type="file" accept="image/*,video/*" multiple data-media-project="${escapeHtml(project.id)}" aria-label="Lokale Foto- oder Videovorschau für ${escapeHtml(project.name)} auswählen" />
-          <span>＋ Foto/Video hinzufügen</span>
-        </label>
+${state.isTeacher ? `
+<label class="media-upload">
+  <span>+ Foto/Video hinzufügen</span>
+  <input type="file" accept="image/*,video/*" multiple data-media-project="${project.id}">
+</label>
+<button type="button" class="secondary-button" style="color: #dc2626; border-color: #dc2626; margin-top: 8px;" data-delete-project="${project.id}">Projekt löschen</button>
+` : ""}
       </div>
     </article>`;
   }).join("");
@@ -163,23 +167,47 @@ function renderProjects() {
     const placeholder = card?.querySelector(".project-placeholder");
     if (!slot || !placeholder) return;
     placeholder.hidden = true;
-    const file = files[0];
-    const preview = document.createElement(file.type.startsWith("video/") ? "video" : "img");
-    preview.src = URL.createObjectURL(file);
-    activePreviewUrls.push(preview.src);
-    if (preview instanceof HTMLVideoElement) {
-      preview.controls = true;
-      preview.muted = true;
-    } else {
-      preview.alt = `Vorschau: ${project.name}`;
-    }
-    slot.append(preview);
-    if (files.length > 1) {
-      const count = document.createElement("span");
-      count.className = "project-media-count";
-      count.textContent = `${files.length} Dateien`;
-      slot.append(count);
-    }
+    files.forEach((file, fileIndex) => {
+      const slide = document.createElement("div");
+      slide.className = "project-media-item";
+
+      const isVideo = typeof file === "string"
+        ? /\.(mp4|webm|ogg|mov)(\?|$)/i.test(file)
+        : file.type.startsWith("video/");
+      const preview = document.createElement(isVideo ? "video" : "img");
+      const srcUrl = typeof file === "string" ? file : URL.createObjectURL(file);
+      preview.src = srcUrl;
+      if (typeof file !== "string") activePreviewUrls.push(srcUrl);
+
+      if (preview instanceof HTMLVideoElement) {
+        preview.controls = true;
+        preview.muted = true;
+        preview.playsInline = true;
+      } else {
+        preview.alt = `Vorschau ${fileIndex + 1}: ${project.name}`;
+      }
+      slide.append(preview);
+
+      if (files.length > 1) {
+        const count = document.createElement("span");
+        count.className = "project-media-count";
+        count.textContent = `${fileIndex + 1} / ${files.length}`;
+        slide.append(count);
+      }
+
+      if (state.isTeacher && typeof file === "string") {
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "project-media-delete";
+        delBtn.title = "Bild/Video löschen";
+        delBtn.textContent = "×";
+        delBtn.dataset.deleteMediaUrl = file;
+        delBtn.dataset.deleteMediaProject = String(project.id);
+        slide.append(delBtn);
+      }
+
+      slot.append(slide);
+    });
   });
   if (elements.projectEmpty) {
     elements.projectEmpty.hidden = visibleProjects.length > 0;
@@ -309,10 +337,10 @@ async function signIn() {
     setMessage(elements.registrationMessage, "Die Supabase-Konfiguration fehlt.", "error");
     return;
   }
-  const { error } = await supabaseClient.auth.signInWithOAuth({
-    provider: "azure",
-    options: { scopes: "email", redirectTo: window.location.href.split("#")[0] }
-  });
+  const email = prompt("Lehrer E-Mail-Adresse:");
+const password = prompt("Passwort:");
+if (!email || !password) return;
+const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
   if (error) setMessage(elements.registrationMessage, `Anmeldung fehlgeschlagen: ${error.message}`, "error");
 }
 
@@ -371,10 +399,12 @@ async function submitRegistration(event) {
   const submitButton = elements.registrationForm.querySelector('[type="submit"]');
   if (submitButton) submitButton.disabled = true;
   setMessage(elements.registrationMessage, "Wünsche werden gespeichert …");
+
   const query = user
     ? supabaseClient.from("projekt_wuensche").upsert(payload, { onConflict: "user_id,halbjahr" })
     : supabaseClient.from("projekt_wuensche").insert(payload);
   const { error } = await query;
+
   if (error) {
     if (submitButton) submitButton.disabled = false;
     const duplicate = error.code === "23505";
@@ -391,7 +421,6 @@ async function submitRegistration(event) {
   if (elements.submissionConfirmation) elements.submissionConfirmation.hidden = false;
   document.body.classList.add("submission-complete");
 }
-
 function renderTeacherProjects() {
   if (!elements.teacherProjectList) return;
   const assignedCounts = new Map();
@@ -422,6 +451,7 @@ function renderTeacherProjects() {
   if (elements.proposalList) {
     elements.proposalList.innerHTML = proposals.length ? proposals.map((project) =>
       `<article class="proposal-review"><div><h3>${escapeHtml(project.name)}</h3><p>Klassen ${(project.grades || []).map(escapeHtml).join(", ")} · vorgeschlagen von Schüler:in</p><p>${escapeHtml(project.description || "")}</p></div>
+      ${project.wants_to_lead ? `<p><strong>Leitung gewünscht:</strong> ${escapeHtml(project.leader_name)} (${escapeHtml(String(project.leader_age))} J., Klasse ${escapeHtml(project.leader_class)})${project.co_leaders ? ` – Mitstreiter: ${escapeHtml(project.co_leaders)}` : ""}</p>` : "<p><em>Nur Projektidee (keine eigene Leitung)</em></p>"}
       <div class="proposal-review-actions"><button type="button" class="approve" data-review-proposal="${escapeHtml(project.id)}" data-decision="approve">Freigeben</button>
       <button type="button" class="reject" data-review-proposal="${escapeHtml(project.id)}" data-decision="reject">Ablehnen</button></div></article>`
     ).join("") : '<p class="muted">Keine neuen Projektvorschläge.</p>';
@@ -562,11 +592,37 @@ function renderAssignments() {
     return;
   }
   const assignableProjects = state.teacherProjects.filter((project) => project.status === "approved" && project.is_active);
-  elements.assignmentTable.innerHTML = `<table class="teacher-table"><thead><tr><th>Schüler:in</th><th>Klasse</th><th>1. Wunsch</th><th>2. Wunsch</th><th>3. Wunsch</th><th>Begründung</th><th>Zuteilung</th></tr></thead><tbody>${rows.map((row) => {
+  const currentSearch = document.querySelector("#assignmentSearch")?.value || "";
+  const currentGrade = document.querySelector("#assignmentGradeFilter")?.value || "all";
+
+  elements.assignmentTable.innerHTML = `
+    <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:14px;">
+      <input type="search" id="assignmentSearch" placeholder="Schüler:in suchen …" value="${escapeHtml(currentSearch)}" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; min-width:200px;">
+      <select id="assignmentGradeFilter" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px;">
+        <option value="all" ${currentGrade === "all" ? "selected" : ""}>Alle Klassen</option>
+        <option value="5" ${currentGrade === "5" ? "selected" : ""}>Klasse 5</option>
+        <option value="6" ${currentGrade === "6" ? "selected" : ""}>Klasse 6</option>
+        <option value="7" ${currentGrade === "7" ? "selected" : ""}>Klasse 7</option>
+        <option value="8" ${currentGrade === "8" ? "selected" : ""}>Klasse 8</option>
+        <option value="unassigned" ${currentGrade === "unassigned" ? "selected" : ""}>Noch nicht zugeteilt</option>
+      </select>
+      <button type="button" id="resetAllAssignmentsBtn" class="secondary-button" style="color:#dc2626; border-color:#dc2626; margin-left:auto;">Alle Zuteilungen zurücksetzen</button>
+    </div>
+    <table class="teacher-table"><thead><tr><th>Schüler:in</th><th>Klasse</th><th>1. Wunsch</th><th>2. Wunsch</th><th>3. Wunsch</th><th>Begründung</th><th>Zuteilung</th></tr></thead><tbody>${rows.map((row) => {
     const choices = [row.projekt_1_halbjahr_1, row.projekt_1_halbjahr_2, row.projekt_1_halbjahr_3];
     const reason = row.begruendung || "";
-    return `<tr class="${reason ? "has-note" : ""}"><td>${escapeHtml(row.schueler_name || row.user_id || "Unbekannt")}</td><td>${escapeHtml(row.schueler_klasse || row.klassenstufe || "–")}</td>
-      ${choices.map((id) => `<td>${escapeHtml(id ? projectTitle(id) : "–")}</td>`).join("")}
+    const nameStr = String(row.schueler_name || row.user_id || "Unbekannt");
+    const gradeStr = String(row.schueler_klasse || row.klassenstufe || "");
+    const isUnassigned = !row.zugeteiltes_projekt;
+
+    const matchesSearch = !currentSearch || nameStr.toLowerCase().includes(currentSearch.toLowerCase());
+    const matchesGrade = currentGrade === "all"
+      || (currentGrade === "unassigned" && isUnassigned)
+      || gradeStr === currentGrade;
+    const hiddenStyle = (!matchesSearch || !matchesGrade) ? ' style="display:none;"' : "";
+
+    return `<tr${hiddenStyle}><td>${escapeHtml(nameStr)}</td><td>${escapeHtml(gradeStr || "–")}</td>
+      ${choices.map((id) => `<td>${escapeHtml(projectTitle(id))}</td>`).join("")}
       <td>${reason ? `<span class="reason-highlight" title="${escapeHtml(reason)}">${escapeHtml(reason)}</span>` : "–"}</td>
       <td><select data-assignment="${escapeHtml(row.id)}"><option value="">Noch nicht zugeteilt</option>${assignableProjects.map((project) => {
         const assignedCount = state.submissions.filter((submission) => submission.zugeteiltes_projekt === project.id).length;
@@ -575,6 +631,43 @@ function renderAssignments() {
       }
       ).join("")}</select></td></tr>`;
   }).join("")}</tbody></table>`;
+
+  const searchInput = document.querySelector("#assignmentSearch");
+  const gradeSelect = document.querySelector("#assignmentGradeFilter");
+  const resetBtn = document.querySelector("#resetAllAssignmentsBtn");
+
+  const applyFilter = () => {
+    const q = (searchInput?.value || "").toLowerCase();
+    const g = gradeSelect?.value || "all";
+    elements.assignmentTable.querySelectorAll("tbody tr").forEach((tr) => {
+      const nameText = tr.children[0]?.textContent.toLowerCase() || "";
+      const gradeText = tr.children[1]?.textContent.trim() || "";
+      const selectVal = tr.querySelector("select")?.value || "";
+      const okSearch = !q || nameText.includes(q);
+      const okGrade = g === "all" || (g === "unassigned" && !selectVal) || gradeText === g;
+      tr.style.display = (okSearch && okGrade) ? "" : "none";
+    });
+  };
+
+  searchInput?.addEventListener("input", applyFilter);
+  gradeSelect?.addEventListener("change", applyFilter);
+  resetBtn?.addEventListener("click", async () => {
+    if (!window.confirm(`Wirklich ALLE Zuteilungen im ${state.semester}. Halbjahr zurücksetzen?`)) return;
+    resetBtn.disabled = true;
+    resetBtn.textContent = "Wird zurückgesetzt …";
+    const { error } = await supabaseClient
+      .from("projekt_wuensche")
+      .update({ zugeteiltes_projekt: null })
+      .eq("halbjahr", state.semester);
+    if (error) {
+      setMessage(elements.assignmentMessage, `Zurücksetzen fehlgeschlagen: ${error.message}`, "error");
+      resetBtn.disabled = false;
+      resetBtn.textContent = "Alle Zuteilungen zurücksetzen";
+      return;
+    }
+    setMessage(elements.assignmentMessage, "Alle Zuteilungen wurden zurückgesetzt.", "success");
+    await loadTeacherDashboard();
+  });
 }
 
 async function loadTeacherDashboard() {
@@ -658,6 +751,7 @@ async function createProject(event) {
     name: cleanText(formData.get("name")),
     description: cleanText(formData.get("description"), true),
     room: cleanText(formData.get("room")),
+    teacher_name: String(formData.get("teacher_name") || "").trim() || null,
     grades,
     halbjahr: Number(formData.get("halbjahr") || state.semester),
     max_capacity: capacity,
@@ -676,16 +770,32 @@ async function createProject(event) {
 
 async function submitProposal(event) {
   event.preventDefault();
-  if (!getUser()) {
-    setMessage(elements.proposalMessage, "Bitte melde dich mit Microsoft an, um einen Vorschlag einzureichen.", "error");
-    return;
-  }
-  const formData = new FormData(event.currentTarget);
-  const grades = [...event.currentTarget.querySelectorAll('input[name="proposal-grades"]:checked')].map((input) => Number(input.value));
+  const form = event.currentTarget;
+  const submitBtn = form.querySelector('button[type="submit"]');
+
+  const formData = new FormData(form);
+  const grades = [...form.querySelectorAll('input[name="proposal-grades"]:checked')].map((el) => Number(el.value));
   if (!grades.length) {
     setMessage(elements.proposalMessage, "Bitte wähle mindestens eine Klassenstufe.", "error");
     return;
   }
+
+  const wantsToLead = formData.get("wants_to_lead") === "true";
+  const leaderName = String(formData.get("leader_name") || "").trim();
+  const leaderAgeRaw = String(formData.get("leader_age") || "").trim();
+  const leaderClass = String(formData.get("leader_class") || "").trim();
+  const coLeaders = String(formData.get("co_leaders") || "").trim();
+
+  if (wantsToLead && (!leaderName || !leaderAgeRaw || !leaderClass)) {
+    setMessage(elements.proposalMessage, "Bitte gib Name, Alter und Klasse an, wenn du das Projekt leiten möchtest.", "error");
+    return;
+  }
+
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Wird eingereicht …";
+  }
+
   const { error } = await supabaseClient.from("projects").insert({
     id: crypto.randomUUID(),
     name: cleanText(formData.get("name")),
@@ -696,16 +806,53 @@ async function submitProposal(event) {
     max_capacity: 0,
     is_active: false,
     status: "pending",
-    proposed_by: getUser().id
+    proposed_by: state.session?.user?.id || null,
+    wants_to_lead: wantsToLead,
+    leader_name: wantsToLead ? leaderName : null,
+    leader_age: wantsToLead ? Number(leaderAgeRaw) : null,
+    leader_class: wantsToLead ? leaderClass : null,
+    co_leaders: wantsToLead ? coLeaders : null
   });
+
   if (error) {
     setMessage(elements.proposalMessage, `Vorschlag konnte nicht gesendet werden: ${error.message}`, "error");
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Vorschlag einreichen";
+    }
     return;
   }
-  event.currentTarget.reset();
-  setMessage(elements.proposalMessage, "Dein Projektvorschlag wurde an die Lehrkräfte gesendet.", "success");
-}
 
+  form.reset();
+  const wantsInput = document.getElementById("wantsToLead");
+  if (wantsInput) wantsInput.value = "false";
+  const leaderFields = document.getElementById("leaderFields");
+  if (leaderFields) leaderFields.style.display = "none";
+
+  // Button grün färben und Bestätigung anzeigen
+  if (submitBtn) {
+    submitBtn.textContent = "✓ Vorschlag eingereicht!";
+    submitBtn.style.setProperty("background", "#16a34a", "important");
+    submitBtn.style.setProperty("color", "#ffffff", "important");
+    submitBtn.disabled = true;
+  }
+
+  // Zusätzliche grüne Hinweisbox unter dem Formular
+  if (elements.proposalMessage) {
+    elements.proposalMessage.hidden = false;
+    elements.proposalMessage.textContent = "✓ Deine Projektidee wurde erfolgreich an die Lehrkräfte abgeschickt!";
+    elements.proposalMessage.style.cssText = "display:block !important; background:#dcfce7 !important; color:#166534 !important; padding:12px; border-radius:8px; font-weight:bold; margin-top:10px;";
+  }
+
+  setTimeout(() => {
+    if (submitBtn) {
+      submitBtn.textContent = "Vorschlag einreichen";
+      submitBtn.style.removeProperty("background");
+      submitBtn.style.removeProperty("color");
+      submitBtn.disabled = false;
+    }
+  }, 5000);
+}
 async function reviewProposal(projectId, decision) {
   const update = decision === "approve"
     ? { status: "approved", is_active: true, max_capacity: 15 }
@@ -1036,7 +1183,7 @@ function setupEventListeners() {
     document.querySelector("#registration")?.scrollIntoView({ behavior: "smooth" });
   }));
   elements.semesterButtons.forEach((button) => button.addEventListener("click", () => changeSemester(button.dataset.semester)));
-  elements.projectGrid?.addEventListener("click", (event) => {
+  document.addEventListener("click", (event) => {
     const button = event.target.closest("[data-select-project]");
     if (!button || button.disabled) return;
     const current = getSelectedProjectIds();
@@ -1049,21 +1196,98 @@ function setupEventListeners() {
     }
     setSelectedProjectIds(current);
   });
-  elements.projectGrid?.addEventListener("change", (event) => {
-    const input = event.target.closest("[data-media-project]");
-    if (!input || !input.files?.length) return;
-    projectMedia.set(input.dataset.mediaProject, Array.from(input.files));
+    elements.projectGrid?.addEventListener("click", async (event) => {
+    const delBtn = event.target.closest("[data-delete-media-url]");
+    if (!delBtn || !state.isTeacher || !supabaseClient) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!confirm("Möchtest du dieses Bild/Video wirklich löschen?")) return;
+
+    const url = delBtn.dataset.deleteMediaUrl;
+    const projectId = delBtn.dataset.deleteMediaProject;
+    const marker = "/storage/v1/object/public/project-media/";
+    const idx = url.indexOf(marker);
+    if (idx === -1) return;
+    const filePath = decodeURIComponent(url.slice(idx + marker.length));
+
+    const { error } = await supabaseClient.storage
+      .from("project-media")
+      .remove([filePath]);
+
+    if (error) {
+      alert("Fehler beim Löschen: " + error.message);
+      return;
+    }
+
+    const updated = (projectMedia.get(projectId) || []).filter((item) => item !== url);
+    if (updated.length) projectMedia.set(projectId, updated);
+    else projectMedia.delete(projectId);
+  renderProjects();
+  });
+elements.projectGrid?.addEventListener("click", async (event) => {
+  const card = event.target.closest(".project-card");
+  if (card && !event.target.closest("button, input, label, video")) {
+    const btn = card.querySelector("[data-select-project]");
+    if (btn && !btn.disabled) {
+      btn.click();
+      return;
+    }
+  }
+    const deleteProjectBtn = event.target.closest("[data-delete-project]");
+    if (!deleteProjectBtn || !state.isTeacher) return;
+
+    const projectId = deleteProjectBtn.dataset.deleteProject;
+    if (!confirm("Möchtest du dieses Projekt wirklich endgültig löschen?")) return;
+
+    if (supabaseClient) {
+      const { error } = await supabaseClient
+        .from("projects")
+        .delete()
+        .eq("id", projectId);
+
+      if (error) {
+        alert("Fehler beim Löschen: " + error.message);
+        return;
+      }
+    }
+
+    state.projects = (state.projects || []).filter((p) => String(p.id) !== String(projectId));
     renderProjects();
   });
-  elements.choiceFields.forEach((field) => field?.addEventListener("change", () => {
-    const values = getSelectedProjectIds().filter(Boolean);
-    if (new Set(values).size !== values.length) {
-      const duplicate = values.find((value, index) => values.indexOf(value) !== index);
-      const other = elements.choiceFields.find((item) => item !== field && item.value === duplicate);
-      if (other) other.value = "";
+  elements.projectGrid?.addEventListener("change", async (event) => {
+    const input = event.target.closest("[data-media-project]");
+    if (!input || !input.files?.length || !state.isTeacher) return;
+    const projectId = input.dataset.mediaProject;
+    const files = Array.from(input.files);
+
+    if (supabaseClient) {
+      for (const file of files) {
+        const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const path = `${projectId}/${Date.now()}_${cleanName}`;
+        const { error } = await supabaseClient.storage
+          .from("project-media")
+          .upload(path, file, { upsert: true });
+        if (error) {
+          alert("Fehler beim Hochladen: " + error.message);
+          return;
+        }
+      }
+      await loadStoredProjectMedia();
+    } else {
+      projectMedia.set(projectId, files);
     }
     renderProjects();
-  }));
+  });
+  elements.choiceFields.forEach((field, index) => field?.addEventListener("change", () => {
+  selectedProjectIds[index] = field.value;
+  const values = getSelectedProjectIds().filter(Boolean);
+  if (new Set(values).size !== values.length) {
+    const duplicate = values.find((value, idx) => values.indexOf(value) !== idx);
+    const otherIndex = selectedProjectIds.findIndex((val, idx) => idx !== index && val === duplicate);
+    if (otherIndex !== -1) selectedProjectIds[otherIndex] = "";
+  }
+  renderProjects();
+}));
   elements.studentGrade?.addEventListener("change", () => {
     const grade = Number(elements.studentGrade.value);
     const eligibleIds = new Set(state.projects.filter((project) =>
@@ -1129,7 +1353,20 @@ function setupEventListeners() {
     if (select) assignProject(select.dataset.assignment, select.value);
   });
 }
-
+async function loadStoredProjectMedia() {
+  if (!supabaseClient) return;
+  for (const project of state.projects || []) {
+    const { data } = await supabaseClient.storage
+      .from("project-media")
+      .list(String(project.id), { sortBy: { column: "created_at", order: "desc" } });
+    if (data?.length) {
+      const urls = data
+        .filter((item) => item.name && !item.name.startsWith("."))
+        .map((item) => supabaseClient.storage.from("project-media").getPublicUrl(`${project.id}/${item.name}`).data.publicUrl);
+      if (urls.length) projectMedia.set(String(project.id), urls);
+    }
+  }
+}
 async function initialize() {
   setupEventListeners();
   updateAuthUi();
@@ -1147,6 +1384,8 @@ async function initialize() {
     return;
   }
   await handleAuthSession(data.session);
+  await loadStoredProjectMedia();
+  renderProjects();
 }
 
 initialize();

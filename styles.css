@@ -510,5 +510,10 @@ main { min-height: calc(100vh - 76px); }
   body.print-qr .qr-dialog-content { padding: 0; }
   body.print-qr .qr-dialog-content img { width: 75mm; height: 75mm; }
   body.print-qr .dialog-close,
-  body.print-qr #printQrButton { display: none !important; }
+  body.print-qr #printQrButton { display: none !important; }}
+
+/* iPad: allow local photo/video selection without clipping the file input */
+.media-upload {
+  position: relative !important;
+  overflow: hidden !important;
 }
