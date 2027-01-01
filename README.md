@@ -36,17 +36,25 @@ geschützten Dashboard.
 
 ## Funktionen
 
-- Studentische Wünsche werden pro Konto und Halbjahr gespeichert. Ohne
-  Microsoft-Anmeldung ist weiterhin ein anonymer Testmodus verfügbar; dabei
-  kann kein Eintrag später selbst geändert werden.
+- Schüler*innen geben Name, Klasse und drei Wünsche ohne Passwort ab. Diese
+  öffentlichen Einträge sind nur einfügbar und können von Schüler*innen nicht
+  gelesen oder geändert werden. Die Namens-/Klassenprüfung verhindert gleiche
+  Mehrfacheinträge, verifiziert aber nicht die Identität; die Schul-IT sollte
+  deshalb den Wahl-Link schützen oder eine verifizierte Schüleranmeldung
+  einrichten, bevor echte personenbezogene Daten gesammelt werden.
 - Lehrkräfte können Projekte anlegen, aktivieren/deaktivieren, Kapazitäten
   bearbeiten, Vorschläge freigeben oder ablehnen, Wünsche je Halbjahr ansehen,
-  Teilnehmende zuteilen und Projektlisten als CSV herunterladen.
+  Räume/Treffpunkte hinterlegen, Wahlzeiträume öffnen/schließen, Teilnehmende
+  zuteilen und Projektlisten als CSV herunterladen.
 - Die automatische Zuteilung berücksichtigt Erst-, Zweit- und Drittwünsche
   nacheinander, hält die Kapazität ein und lässt bestehende manuelle Zuteilungen
   unangetastet. Weitere manuelle Änderungen bleiben möglich. CSV-Exporte sind
-  Excel-kompatibel und enthalten Teilnehmerlisten je Projekt sowie eine nach
-  Klassenstufe sortierte Gesamtliste; das Dashboard zeigt Wahlzahlen nach Klasse.
+  Excel-kompatibel (UTF-8-BOM) und enthalten Teilnehmerlisten je Projekt sowie
+  eine nach Klasse sortierte Gesamtliste; das Dashboard zeigt Wahlzahlen nach
+  Klasse.
+- Das Dashboard erstellt druckfertige Klassen- und Projektlisten, kopiert
+  Tabellen für Word/E-Mail, zeigt einen druckbaren QR-Code, ermöglicht
+  Lehrer-Nachträge und bietet einen geschützten Schuljahres-Reset.
 - Zuteilungen und Kapazitätsgrenzen werden auch in der Datenbank geprüft, um
   unberechtigte Änderungen und Überbelegung zu verhindern.
 - Fotos und Videos, die über die Projektkarten ausgewählt werden, sind nur
@@ -54,10 +62,11 @@ geschützten Dashboard.
   gespeichert.
 
 Die anonyme INSERT-Richtlinie kann Spam und erfundene Namen nicht verhindern.
-Für echte Schülerdaten sollte die Schule den Testmodus deaktivieren und eine
-geprüfte Schüleridentität sowie angemessene Datenschutz- und
-Missbrauchsbegrenzungen einrichten. Klassenstufen und Namen aus einem
-Browserformular sind keine verifizierte Schülerliste.
+Für echte Schülerdaten sollte die Schule eine geprüfte Schüleridentität sowie
+angemessene Datenschutz- und Missbrauchsbegrenzungen einrichten. Klassenstufen
+und Namen aus einem Browserformular sind keine verifizierte Schülerliste.
+Das Löschen nach Abschluss erfolgt durch eine Lehrkraft im Dashboard über
+„Schuljahr zurücksetzen“; es gibt keine automatische zeitgesteuerte Löschung.
 
 ## Vorschau
 

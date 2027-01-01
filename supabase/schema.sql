@@ -6,6 +6,7 @@ create table if not exists public.projects (
   id text primary key,
   name text not null,
   description text not null default '',
+  room text not null default '',
   grades smallint[] not null,
   is_active boolean not null default true,
   halbjahr smallint not null default 1 check (halbjahr in (1, 2)),
@@ -19,6 +20,7 @@ create table if not exists public.projects (
 
 alter table public.projects
   add column if not exists description text not null default '',
+  add column if not exists room text not null default '',
   add column if not exists halbjahr smallint not null default 1,
   add column if not exists max_capacity integer not null default 15,
   add column if not exists status text not null default 'approved',
@@ -122,6 +124,7 @@ create table if not exists public.projekt_wuensche (
   user_id uuid references auth.users (id) on delete cascade,
   halbjahr smallint not null default 1 check (halbjahr in (1, 2)),
   schueler_name text not null,
+  schueler_klasse text not null,
   klassenstufe smallint not null check (klassenstufe between 5 and 8),
   projekt_1_halbjahr_1 text not null references public.projects (id),
   projekt_1_halbjahr_2 text not null references public.projects (id),
@@ -143,11 +146,59 @@ alter table public.projekt_wuensche
   add column if not exists user_id uuid references auth.users (id) on delete cascade,
   add column if not exists halbjahr smallint not null default 1,
   add column if not exists klassenstufe smallint,
+  add column if not exists schueler_klasse text,
   add column if not exists projekt_1_halbjahr_1 text,
   add column if not exists projekt_1_halbjahr_2 text,
   add column if not exists projekt_1_halbjahr_3 text,
   add column if not exists zugeteiltes_projekt text references public.projects (id),
   add column if not exists updated_at timestamptz not null default now();
+
+update public.projekt_wuensche
+  set schueler_klasse = klassenstufe::text
+  where schueler_klasse is null and klassenstufe is not null;
+alter table public.projekt_wuensche
+  alter column schueler_klasse set not null,
+  alter column projekt_1_halbjahr_1 drop not null,
+  alter column projekt_1_halbjahr_2 drop not null,
+  alter column projekt_1_halbjahr_3 drop not null;
+
+do $$
+begin
+  if exists (
+    select 1
+    from public.projekt_wuensche
+    group by halbjahr, klassenstufe, lower(trim(schueler_klasse)),
+      lower(regexp_replace(trim(schueler_name), '\s+', ' ', 'g'))
+    having count(*) > 1
+  ) then
+    raise exception 'Duplicate student ballots found. Resolve duplicate name/class/semester rows before applying the unique ballot index.';
+  end if;
+end;
+$$;
+
+create unique index if not exists projekt_wuensche_one_ballot_per_student
+  on public.projekt_wuensche (
+    halbjahr,
+    klassenstufe,
+    lower(trim(schueler_klasse)),
+    lower(regexp_replace(trim(schueler_name), '\s+', ' ', 'g'))
+  );
+
+create table if not exists public.gts_settings (
+  halbjahr smallint primary key check (halbjahr in (1, 2)),
+  election_open boolean not null default false,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references auth.users (id) on delete set null
+);
+
+insert into public.gts_settings (halbjahr, election_open)
+values (1, false), (2, false)
+on conflict (halbjahr) do nothing;
+
+alter table public.gts_settings enable row level security;
+revoke all on public.gts_settings from public, anon, authenticated;
+grant select (halbjahr, election_open) on public.gts_settings to anon, authenticated;
+grant update (election_open) on public.gts_settings to authenticated;
 
 alter table public.projekt_wuensche
   drop constraint if exists projekt_wuensche_klassenstufe_check,
@@ -194,6 +245,22 @@ drop policy if exists "Public can read approved active projects" on public.proje
 create policy "Public can read approved active projects"
   on public.projects for select
   using (status = 'approved' and is_active);
+
+drop policy if exists "Public can read election status" on public.gts_settings;
+create policy "Public can read election status"
+  on public.gts_settings for select to anon, authenticated
+  using (true);
+drop policy if exists "Teachers can manage election status" on public.gts_settings;
+create policy "Teachers can manage election status"
+  on public.gts_settings for update to authenticated
+  using (
+    auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
+    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+  )
+  with check (
+    auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
+    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+  );
 
 drop policy if exists "Teachers can read all projects" on public.projects;
 create policy "Teachers can read all projects"
@@ -257,6 +324,10 @@ create policy "Students can insert only their own preferences"
   with check (
     auth.uid() = user_id
     and zugeteiltes_projekt is null
+    and exists (
+      select 1 from public.gts_settings settings
+      where settings.halbjahr = public.projekt_wuensche.halbjahr and settings.election_open
+    )
     and auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
     and coalesce(auth.jwt() -> 'app_metadata' ->> 'role', 'student') = 'student'
   );
@@ -264,7 +335,14 @@ create policy "Students can insert only their own preferences"
 drop policy if exists "Anonymous test submissions have no user id" on public.projekt_wuensche;
 create policy "Anonymous test submissions have no user id"
   on public.projekt_wuensche for insert to anon
-  with check (user_id is null and zugeteiltes_projekt is null);
+  with check (
+    user_id is null
+    and zugeteiltes_projekt is null
+    and exists (
+      select 1 from public.gts_settings settings
+      where settings.halbjahr = public.projekt_wuensche.halbjahr and settings.election_open
+    )
+  );
 
 drop policy if exists "Students can update only their own preferences" on public.projekt_wuensche;
 create policy "Students can update only their own preferences"
@@ -292,12 +370,33 @@ create policy "Teachers can assign projects"
     and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
   );
 
+drop policy if exists "Teachers can add late students" on public.projekt_wuensche;
+create policy "Teachers can add late students"
+  on public.projekt_wuensche for insert to authenticated
+  with check (
+    user_id is null
+    and auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
+    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+  );
+
+drop policy if exists "Teachers can delete school-year records" on public.projekt_wuensche;
+create policy "Teachers can delete school-year records"
+  on public.projekt_wuensche for delete to authenticated
+  using (
+    auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
+    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+  );
+
 grant select on public.projects to anon, authenticated;
 grant insert, update on public.projects to authenticated;
 revoke all on public.projekt_wuensche from public, anon;
 grant insert on public.projekt_wuensche to anon;
 revoke all on public.projekt_wuensche from authenticated;
 grant select, insert on public.projekt_wuensche to authenticated;
+grant delete on public.projekt_wuensche to authenticated;
+grant update (
+  room
+) on public.projects to authenticated;
 grant update (
   user_id,
   halbjahr,
@@ -308,7 +407,8 @@ grant update (
   projekt_1_halbjahr_3,
   begruendung,
   projekt_2_halbjahr,
-  zugeteiltes_projekt
+  zugeteiltes_projekt,
+  schueler_klasse
 ) on public.projekt_wuensche to authenticated;
 
 create or replace function public.validate_wunsch_project_grades()
@@ -323,19 +423,50 @@ declare
   project_semester smallint;
   project_status text;
   project_capacity integer;
+  election_accepting boolean := false;
+  is_teacher boolean := (
+    auth.jwt() -> 'app_metadata' ->> 'provider' = 'azure'
+    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+  );
   choices_changed boolean := tg_op = 'INSERT';
 begin
   if new.schueler_name is null or char_length(trim(new.schueler_name)) = 0
     or char_length(new.schueler_name) > 120
     or new.klassenstufe is null
     or new.halbjahr not in (1, 2)
-    or new.projekt_1_halbjahr_1 is null
-    or new.projekt_1_halbjahr_2 is null
-    or new.projekt_1_halbjahr_3 is null then
-    raise exception 'Name, grade, semester and all three project choices are required';
+    or new.schueler_klasse is null
+    or char_length(trim(new.schueler_klasse)) not between 1 and 5
+    or new.schueler_klasse !~* ('^' || new.klassenstufe::text || '[a-z0-9]{0,3}$') then
+    raise exception 'Name, valid class, and semester are required';
+  end if;
+
+  if not is_teacher then
+    select settings.election_open into election_accepting
+      from public.gts_settings settings
+      where settings.halbjahr = new.halbjahr;
+    if not coalesce(election_accepting, false) then
+      raise exception 'The project election is closed';
+    end if;
+    if new.projekt_1_halbjahr_1 is null
+      or new.projekt_1_halbjahr_2 is null
+      or new.projekt_1_halbjahr_3 is null then
+      raise exception 'All three project choices are required';
+    end if;
+  end if;
+
+  new.schueler_name := regexp_replace(trim(new.schueler_name), '\s+', ' ', 'g');
+  new.schueler_klasse := lower(trim(new.schueler_klasse));
+  if new.schueler_name !~ '[^[:space:]]' then
+    raise exception 'Enter a valid student name';
+  end if;
+  if new.schueler_name ~ '[[:cntrl:]]' then
+    raise exception 'Control characters are not allowed in names';
   end if;
   if new.begruendung is not null and char_length(new.begruendung) > 1000 then
     raise exception 'Reason must be 1000 characters or fewer';
+  end if;
+  if new.begruendung is not null then
+    new.begruendung := trim(new.begruendung);
   end if;
   if tg_op = 'INSERT'
     and new.zugeteiltes_projekt is not null
@@ -348,9 +479,13 @@ begin
     raise exception 'Only teachers can change project assignments';
   end if;
 
-  if new.projekt_1_halbjahr_1 = new.projekt_1_halbjahr_2
-    or new.projekt_1_halbjahr_1 = new.projekt_1_halbjahr_3
-    or new.projekt_1_halbjahr_2 = new.projekt_1_halbjahr_3 then
+  if (new.projekt_1_halbjahr_1 is not null
+      and new.projekt_1_halbjahr_2 is not null
+      and new.projekt_1_halbjahr_1 = new.projekt_1_halbjahr_2)
+    or (new.projekt_1_halbjahr_1 is not null
+      and new.projekt_1_halbjahr_1 = new.projekt_1_halbjahr_3)
+    or (new.projekt_1_halbjahr_2 is not null
+      and new.projekt_1_halbjahr_2 = new.projekt_1_halbjahr_3) then
     raise exception 'Project choices must be different';
   end if;
 
@@ -369,6 +504,9 @@ begin
       new.projekt_1_halbjahr_2,
       new.projekt_1_halbjahr_3
     ] loop
+      if choice_id is null then
+        continue;
+      end if;
       select grades, halbjahr, status
         into allowed_grades, project_semester, project_status
         from public.projects
@@ -442,3 +580,28 @@ drop trigger if exists guard_project_capacity on public.projects;
 create trigger guard_project_capacity
   before update of max_capacity, halbjahr on public.projects
   for each row execute function public.guard_project_capacity();
+
+create or replace function public.reset_gts_school_year(p_confirmation text)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if auth.jwt() -> 'app_metadata' ->> 'provider' is distinct from 'azure'
+    or auth.jwt() -> 'app_metadata' ->> 'role' is distinct from 'teacher' then
+    raise exception 'Only school-authorized teachers can reset the school year';
+  end if;
+  if p_confirmation is distinct from 'SCHULJAHR ZURÜCKSETZEN' then
+    raise exception 'Confirmation text does not match';
+  end if;
+
+  update public.gts_settings set election_open = false;
+  delete from public.projekt_wuensche;
+  delete from public.projects where status in ('pending', 'rejected');
+  update public.projects set is_active = false where status = 'approved';
+end;
+$$;
+
+revoke all on function public.reset_gts_school_year(text) from public, anon;
+grant execute on function public.reset_gts_school_year(text) to authenticated;

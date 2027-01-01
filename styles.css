@@ -433,3 +433,82 @@ main { min-height: calc(100vh - 76px); }
   .proposal-review { align-items: start; flex-direction: column; }
   .election-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.site-footer {
+  padding: 22px 5vw;
+  color: var(--muted);
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.site-footer p { margin: 0 auto; max-width: 760px; }
+.election-control, .late-student-form, .year-reset {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.election-control { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.toggle-label { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; cursor: pointer; }
+.toggle-label input { width: 22px; height: 22px; accent-color: var(--green); }
+.class-completeness { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.class-completeness h4 { width: 100%; margin: 0; }
+.class-count { padding: 8px 10px; border-radius: 7px; background: #edf1e4; font-size: 12px; }
+.late-student-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.late-student-form h3, .late-student-form button, .late-student-form .form-message { grid-column: 1 / -1; }
+.late-student-form h3, .year-reset h3 { margin: 0; }
+.late-student-form input, .late-student-form select { min-height: 44px; padding: 8px; border: 1px solid var(--line); border-radius: 7px; }
+.year-reset p { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.danger-button { min-height: 44px; border: 1px solid #a33c31; border-radius: 8px; padding: 10px 14px; color: white; background: #a33c31; font-weight: 800; }
+.danger-button:disabled { opacity: .6; cursor: wait; }
+.submission-confirmation { min-height: 70vh; display: grid; align-content: center; justify-items: center; padding: 24px; text-align: center; }
+.submission-confirmation[hidden] { display: none; }
+.confirmation-icon { display: grid; width: 76px; height: 76px; place-items: center; border-radius: 50%; color: white; background: var(--green); font-size: 42px; }
+.submission-confirmation h1 { margin: 20px 0 4px; font-size: clamp(28px, 6vw, 44px); }
+.submission-confirmation p { color: var(--muted); font-size: 18px; }
+.qr-dialog { width: min(94vw, 420px); max-width: none; border: 0; border-radius: 14px; padding: 0; box-shadow: 0 18px 70px #19211d55; }
+.qr-dialog::backdrop { background: #19211d99; }
+.qr-dialog-content { position: relative; display: grid; justify-items: center; gap: 12px; padding: 25px; text-align: center; }
+.qr-dialog-content h2, .qr-dialog-content p { margin: 0; }
+.qr-dialog-content img { max-width: 100%; height: auto; image-rendering: pixelated; }
+.qr-dialog-content a { overflow-wrap: anywhere; color: var(--green); }
+.dialog-close { position: absolute; top: 8px; right: 12px; border: 0; background: none; font-size: 28px; }
+.print-rosters { display: none; }
+
+@media (max-width: 560px) {
+  .late-student-form { grid-template-columns: 1fr; }
+  .late-student-form h3, .late-student-form button, .late-student-form .form-message { grid-column: auto; }
+  .election-control { align-items: start; flex-direction: column; }
+  .role-option, .project-select, .submit-button, .secondary-button, .primary-button { min-height: 44px; }
+  .selection-panel input, .selection-panel select, .selection-panel textarea { min-height: 44px; font-size: 16px; }
+}
+
+@media print {
+  @page { margin: 14mm; }
+  body.print-rosters { color: #000; background: #fff; }
+  body.print-rosters > :not(main) { display: none !important; }
+  body.print-rosters main > :not(#lehrerbereich) { display: none !important; }
+  body.print-rosters #lehrerbereich { display: block !important; }
+  body.print-rosters #lehrerbereich > :not(#printRosters),
+  body.print-rosters #teacherDashboard > :not(#printRosters) { display: none !important; }
+  body.print-rosters #teacherDashboard,
+  body.print-rosters #printRosters { display: block !important; }
+  body.print-rosters .print-rosters { display: block !important; }
+  body.print-rosters .print-list { break-after: page; page-break-after: always; }
+  body.print-rosters .project-print-list:last-child { break-after: auto; page-break-after: auto; }
+  body.print-rosters .print-rosters table { width: 100%; border-collapse: collapse; font-size: 11pt; }
+  body.print-rosters .print-rosters th,
+  body.print-rosters .print-rosters td { border: 1px solid #777; padding: 6px 8px; text-align: left; }
+  body.print-rosters .print-rosters th { background: #eee !important; }
+  body.print-rosters .print-rosters button { display: none !important; }
+  body.print-rosters .print-title { margin-top: 0; }
+  body.print-qr > :not(#qrDialog) { display: none !important; }
+  body.print-qr #qrDialog { position: fixed; inset: 0; display: block !important; width: 100%; max-width: none; border: 0; box-shadow: none; }
+  body.print-qr .qr-dialog-content { padding: 0; }
+  body.print-qr .qr-dialog-content img { width: 75mm; height: 75mm; }
+  body.print-qr .dialog-close,
+  body.print-qr #printQrButton { display: none !important; }
+}

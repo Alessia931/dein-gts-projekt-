@@ -18,7 +18,8 @@ const state = {
   session: null,
   isTeacher: false,
   loadingProjects: false,
-  automaticAssignmentRunning: false
+  automaticAssignmentRunning: false,
+  electionOpen: false
 };
 let teacherRequestId = 0;
 
@@ -28,10 +29,12 @@ const elements = {
   semesterButtons: document.querySelectorAll("[data-semester]"),
   projectGrid: document.querySelector("#projectGrid"),
   projectEmpty: document.querySelector("#projectEmpty"),
+  electionClosed: document.querySelector("#electionClosed"),
   choiceFields: [1, 2, 3].map((number) => document.querySelector(`#projectChoice${number}`)),
   registrationForm: document.querySelector("#registrationForm"),
   studentName: document.querySelector("#studentName"),
   studentGrade: document.querySelector("#studentGrade"),
+  studentClass: document.querySelector("#studentClass"),
   registrationMessage: document.querySelector("#registrationMessage"),
   authStatus: document.querySelector("#authStatus"),
   signInButton: document.querySelector("#signInButton"),
@@ -50,6 +53,20 @@ const elements = {
   automaticAssignmentMessage: document.querySelector("#automaticAssignmentMessage"),
   exportAllButton: document.querySelector("#exportAllCsv"),
   electionOverview: document.querySelector("#electionOverview"),
+  classCompleteness: document.querySelector("#classCompleteness"),
+  electionOpenToggle: document.querySelector("#electionOpenToggle"),
+  electionStatus: document.querySelector("#electionStatus"),
+  lateStudentForm: document.querySelector("#lateStudentForm"),
+  lateStudentProject: document.querySelector("#lateStudentProject"),
+  lateStudentMessage: document.querySelector("#lateStudentMessage"),
+  printRostersButton: document.querySelector("#printRostersButton"),
+  printRosters: document.querySelector("#printRosters"),
+  resetSchoolYearButton: document.querySelector("#resetSchoolYear"),
+  resetMessage: document.querySelector("#resetMessage"),
+  qrDialog: document.querySelector("#qrDialog"),
+  showQrButton: document.querySelector("#showQrButton"),
+  submissionConfirmation: document.querySelector("#submissionConfirmation"),
+  main: document.querySelector("main"),
   proposalForm: document.querySelector("#projectProposalForm"),
   proposalMessage: document.querySelector("#proposalMessage")
 };
@@ -68,6 +85,13 @@ function setMessage(element, message, type = "") {
   if (!element) return;
   element.textContent = message;
   element.className = type ? `form-message ${type}` : "form-message";
+}
+
+function cleanText(value, multiline = false) {
+  const normalized = String(value ?? "").normalize("NFC").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "");
+  return multiline
+    ? normalized.split(/\r?\n/).map((line) => line.trim()).join("\n").trim()
+    : normalized.replace(/\s+/g, " ").trim();
 }
 
 function projectTitle(id) {
@@ -168,16 +192,19 @@ function renderProjects() {
   elements.choiceFields.forEach((field, index) => {
     if (!field) return;
     const selected = getSelectedProjectIds()[index];
-    field.innerHTML = `<option value="">${index + 1}. Wunsch auswählen</option>${eligibleProjects.map((project) =>
-      `<option value="${escapeHtml(project.id)}" ${project.id === selected ? "selected" : ""}>${escapeHtml(project.name)}</option>`
-    ).join("")}`;
+    const otherSelections = new Set(getSelectedProjectIds().filter((id, otherIndex) => id && otherIndex !== index));
+    field.innerHTML = `<option value="">${index + 1}. Wunsch auswählen</option>${eligibleProjects.map((project) => {
+      const duplicateChoice = otherSelections.has(project.id);
+      return `<option value="${escapeHtml(project.id)}" ${project.id === selected ? "selected" : ""} ${duplicateChoice ? "disabled" : ""}>${escapeHtml(project.name)}${duplicateChoice ? " (bereits gewählt)" : ""}</option>`;
+    }).join("")}`;
   });
   const counter = document.querySelector("#choiceCounter");
   if (counter) counter.textContent = `${selectedCount()} von 3 Wünschen ausgewählt`;
   if (elements.registrationForm) {
     const preferenceFields = document.querySelector("#preferenceFields");
-    if (preferenceFields) preferenceFields.disabled = !supabaseClient;
+    if (preferenceFields) preferenceFields.disabled = !supabaseClient || !state.electionOpen;
   }
+  if (elements.electionClosed) elements.electionClosed.hidden = state.electionOpen;
 }
 
 async function fetchStudentProjects() {
@@ -203,6 +230,23 @@ async function fetchStudentProjects() {
     return;
   }
   state.projects = data || [];
+  renderProjects();
+}
+
+async function fetchElectionStatus(semester = state.semester) {
+  if (!supabaseClient) return;
+  const { data, error } = await supabaseClient
+    .from("gts_settings")
+    .select("halbjahr, election_open")
+    .eq("halbjahr", semester)
+    .maybeSingle();
+  if (error) {
+    state.electionOpen = false;
+    renderProjects();
+    setMessage(elements.registrationMessage, `Wahlstatus konnte nicht geladen werden: ${error.message}`, "error");
+    return;
+  }
+  state.electionOpen = data?.election_open === true;
   renderProjects();
 }
 
@@ -237,20 +281,12 @@ async function loadStudentPreferences() {
 }
 
 function updateAuthUi() {
-  const user = getUser();
   if (elements.studentName) {
-    elements.studentName.hidden = Boolean(user);
-    elements.studentName.required = !user;
+    elements.studentName.hidden = false;
+    elements.studentName.required = true;
     const nameLabel = document.querySelector("#studentNameField");
-    if (nameLabel) nameLabel.hidden = Boolean(user);
+    if (nameLabel) nameLabel.hidden = false;
   }
-  if (elements.authStatus) {
-    elements.authStatus.textContent = user
-      ? `Angemeldet als ${user.email || "Schüler:in"}.`
-      : "Testmodus: Du kannst ohne Anmeldung Wünsche absenden. Für eine dauerhafte Anmeldung bitte mit Microsoft anmelden.";
-  }
-  if (elements.signInButton) elements.signInButton.hidden = Boolean(user);
-  if (elements.signOutButton) elements.signOutButton.hidden = !user;
   if (elements.teacherPage) elements.teacherPage.hidden = !state.isTeacher;
   if (elements.teacherSection) elements.teacherSection.hidden = !state.isTeacher;
   if (elements.teacherLoginButton) {
@@ -263,7 +299,7 @@ async function handleAuthSession(session) {
   state.isTeacher = session?.user?.app_metadata?.role === "teacher"
     && session?.user?.app_metadata?.provider === "azure";
   updateAuthUi();
-  await fetchStudentProjects();
+  await Promise.all([fetchStudentProjects(), fetchElectionStatus(state.semester)]);
   await loadStudentPreferences();
   if (state.isTeacher) await loadTeacherDashboard();
 }
@@ -282,8 +318,18 @@ async function signIn() {
 
 async function submitRegistration(event) {
   event.preventDefault();
+  if (!elements.registrationForm.reportValidity()) return;
   if (!supabaseClient) {
     setMessage(elements.registrationMessage, "Die Datenbank ist nicht konfiguriert. Bitte später erneut versuchen.", "error");
+    return;
+  }
+  if (!state.electionOpen) {
+    setMessage(elements.registrationMessage, "Die Projektwahl ist bereits beendet.", "error");
+    renderProjects();
+    return;
+  }
+  if (state.isTeacher) {
+    setMessage(elements.registrationMessage, "Bitte nutze für Testzwecke ein Schülerkonto oder melde dich ab.", "error");
     return;
   }
   const ids = getSelectedProjectIds();
@@ -292,39 +338,58 @@ async function submitRegistration(event) {
     return;
   }
   const grade = Number(elements.studentGrade?.value);
+  const studentClass = cleanText(elements.studentClass?.value).toLowerCase();
+  if (!new RegExp(`^${grade}[a-z0-9]{0,3}$`, "i").test(studentClass)) {
+    setMessage(elements.registrationMessage, "Das Klassenkürzel muss mit deiner Klassenstufe beginnen, zum Beispiel 5a.", "error");
+    elements.studentClass?.focus();
+    return;
+  }
   const eligibleIds = new Set(state.projects.filter((project) => (project.grades || []).includes(grade)).map((project) => project.id));
   if (ids.some((id) => !eligibleIds.has(id))) {
     setMessage(elements.registrationMessage, "Mindestens ein ausgewähltes Projekt passt nicht zu deiner Klassenstufe.", "error");
     return;
   }
   const user = getUser();
+  const studentName = cleanText(elements.studentName?.value);
+  const reason = cleanText(document.querySelector("#reason")?.value, true);
+  if (!studentName || studentName.length > 120) {
+    setMessage(elements.registrationMessage, "Bitte gib deinen Vor- und Nachnamen ein.", "error");
+    elements.studentName?.focus();
+    return;
+  }
   const payload = {
     user_id: user?.id || null,
-    schueler_name: user?.user_metadata?.full_name || user?.email || elements.studentName?.value.trim(),
+    schueler_name: studentName,
+    schueler_klasse: studentClass,
     klassenstufe: grade,
     halbjahr: state.semester,
     projekt_1_halbjahr_1: ids[0],
     projekt_1_halbjahr_2: ids[1],
     projekt_1_halbjahr_3: ids[2],
-    begruendung: document.querySelector("#reason")?.value.trim() || null
+    begruendung: reason || null
   };
-  if (!payload.schueler_name) {
-    setMessage(elements.registrationMessage, "Bitte gib deinen Namen ein oder melde dich mit Microsoft an.", "error");
-    return;
-  }
+  const submitButton = elements.registrationForm.querySelector('[type="submit"]');
+  if (submitButton) submitButton.disabled = true;
   setMessage(elements.registrationMessage, "Wünsche werden gespeichert …");
   const query = user
     ? supabaseClient.from("projekt_wuensche").upsert(payload, { onConflict: "user_id,halbjahr" })
     : supabaseClient.from("projekt_wuensche").insert(payload);
   const { error } = await query;
   if (error) {
-    setMessage(elements.registrationMessage, `Speichern fehlgeschlagen: ${error.message}`, "error");
+    if (submitButton) submitButton.disabled = false;
+    const duplicate = error.code === "23505";
+    setMessage(elements.registrationMessage, duplicate
+      ? "Für diesen Namen und diese Klasse wurde bereits eine Wahl abgegeben."
+      : error.message?.includes("closed")
+        ? "Die Projektwahl ist bereits beendet."
+        : `Speichern fehlgeschlagen: ${error.message}`, "error");
     return;
   }
-  setMessage(elements.registrationMessage, "Deine drei Wünsche wurden gespeichert. Danke!", "success");
-  if (!user) elements.registrationForm.reset();
-  else await loadStudentPreferences();
-  renderProjects();
+  elements.main?.querySelectorAll(":scope > section").forEach((section) => {
+    if (section !== elements.submissionConfirmation) section.hidden = true;
+  });
+  if (elements.submissionConfirmation) elements.submissionConfirmation.hidden = false;
+  document.body.classList.add("submission-complete");
 }
 
 function renderTeacherProjects() {
@@ -345,6 +410,7 @@ function renderTeacherProjects() {
     const taken = assignedCounts.get(project.id) || 0;
     return `<article class="teacher-project" data-project-id="${escapeHtml(project.id)}">
       <div><h3>${escapeHtml(project.name)}</h3><p>Klassen ${(project.grades || []).map(escapeHtml).join(", ")} · ${wishCounts.get(project.id) || 0} Wünsche · ${taken} / ${project.max_capacity} Plätze belegt</p></div>
+      <label>Raum / Treffpunkt <input type="text" maxlength="100" value="${escapeHtml(project.room || "")}" data-room="${escapeHtml(project.id)}"></label>
       <label>Max. Plätze <input type="number" min="${taken}" max="500" value="${project.max_capacity}" data-capacity="${escapeHtml(project.id)}"></label>
       <button type="button" class="secondary-button" data-save-capacity="${escapeHtml(project.id)}">Kapazität speichern</button>
       <label class="toggle-label"><input type="checkbox" data-toggle-project="${escapeHtml(project.id)}" ${project.is_active ? "checked" : ""}> Für Schüler:innen sichtbar</label>
@@ -360,17 +426,32 @@ function renderTeacherProjects() {
       <button type="button" class="reject" data-review-proposal="${escapeHtml(project.id)}" data-decision="reject">Ablehnen</button></div></article>`
     ).join("") : '<p class="muted">Keine neuen Projektvorschläge.</p>';
   }
+  if (elements.lateStudentProject) {
+    const selected = elements.lateStudentProject.value;
+    const grade = Number(elements.lateStudentForm?.elements.klassenstufe?.value);
+    const options = state.teacherProjects.filter((project) =>
+      project.status === "approved" && project.is_active
+        && (!grade || (project.grades || []).includes(grade))
+    );
+    elements.lateStudentProject.innerHTML = `<option value="">Noch nicht zuweisen</option>${options.map((project) =>
+      `<option value="${escapeHtml(project.id)}">${escapeHtml(project.name)}</option>`
+    ).join("")}`;
+    if (options.some((project) => project.id === selected)) elements.lateStudentProject.value = selected;
+  }
 }
 
 function renderElectionOverview() {
   if (!elements.electionOverview) return;
   const byGrade = new Map([5, 6, 7, 8].map((grade) => [grade, 0]));
-  state.submissions.forEach((submission) => {
+  const ballots = state.submissions.filter((submission) =>
+    submission.projekt_1_halbjahr_1 || submission.projekt_1_halbjahr_2 || submission.projekt_1_halbjahr_3
+  );
+  ballots.forEach((submission) => {
     const grade = Number(submission.klassenstufe);
     if (byGrade.has(grade)) byGrade.set(grade, byGrade.get(grade) + 1);
   });
-  const total = state.submissions.length;
-  const assigned = state.submissions.filter((submission) => submission.zugeteiltes_projekt).length;
+  const total = ballots.length;
+  const assigned = ballots.filter((submission) => submission.zugeteiltes_projekt).length;
   elements.electionOverview.innerHTML = `
     <article class="election-stat election-stat-total">
       <strong>${total}</strong><span>Wahlzettel eingegangen</span>
@@ -381,11 +462,101 @@ function renderElectionOverview() {
         <strong>${count}</strong><span>Klasse ${grade}</span>
       </article>
     `).join("")}`;
+
+  if (elements.classCompleteness) {
+    const classCounts = new Map();
+    ballots.forEach((submission) => {
+      const label = submission.schueler_klasse || String(submission.klassenstufe || "");
+      if (label) classCounts.set(label, (classCounts.get(label) || 0) + 1);
+    });
+    const classes = [...classCounts].sort(([a], [b]) => a.localeCompare(b, "de", { numeric: true }));
+    elements.classCompleteness.innerHTML = classes.length
+      ? `<h4>Wahlen nach Klasse</h4>${classes.map(([label, count]) =>
+        `<span class="class-count">${escapeHtml(label)}: <strong>${count}</strong> Wahlen eingegangen</span>`
+      ).join("")}`
+      : '<p class="muted">Noch keine Wahlen eingegangen.</p>';
+  }
+}
+
+function studentLastName(name) {
+  const parts = cleanText(name).split(" ");
+  return parts.length > 1 ? parts.slice(1).join(" ") : parts[0] || "";
+}
+
+function sortStudentsByLastName(rows) {
+  return [...rows].sort((a, b) =>
+    studentLastName(a.schueler_name).localeCompare(studentLastName(b.schueler_name), "de")
+      || String(a.schueler_name || "").localeCompare(String(b.schueler_name || ""), "de")
+  );
+}
+
+function renderPrintRosters() {
+  if (!elements.printRosters) return;
+  const projectsById = new Map(state.teacherProjects.map((project) => [project.id, project]));
+  const assigned = state.submissions.filter((row) => row.zugeteiltes_projekt);
+  const classes = new Map();
+  assigned.forEach((row) => {
+    const className = row.schueler_klasse || String(row.klassenstufe);
+    if (!classes.has(className)) classes.set(className, []);
+    classes.get(className).push(row);
+  });
+  let copyIndex = 0;
+  const tableFor = (rows, projectList = false) => {
+    const index = copyIndex++;
+    const body = sortStudentsByLastName(rows).map((row) => {
+      const project = projectsById.get(row.zugeteiltes_projekt);
+      const cells = projectList
+        ? [row.schueler_name, row.schueler_klasse || row.klassenstufe]
+        : [row.schueler_name, project?.name || row.zugeteiltes_projekt, project?.room || "–"];
+      return `<tr>${cells.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`;
+    }).join("");
+    const headers = projectList ? ["Schülername", "Klasse"] : ["Schülername", "Zugewiesenes Projekt", "Raum / Treffpunkt"];
+    return `<table data-copy-table="${index}"><thead><tr>${headers.map((header) => `<th>${header}</th>`).join("")}</tr></thead><tbody>${body || `<tr><td colspan="${headers.length}">Noch keine Zuteilungen</td></tr>`}</tbody></table>`;
+  };
+  const classLists = [...classes].sort(([a], [b]) => a.localeCompare(b, "de", { numeric: true })).map(([className, rows]) =>
+    `<article class="print-list class-print-list"><h2>Klasse ${escapeHtml(className)}</h2>${tableFor(rows)}<button type="button" class="secondary-button copy-list" data-copy-index="${copyIndex - 1}">Liste kopieren</button></article>`
+  ).join("");
+  const projectLists = state.teacherProjects
+    .filter((project) => project.status === "approved")
+    .sort((a, b) => a.name.localeCompare(b.name, "de"))
+    .map((project) => {
+      const rows = assigned.filter((row) => row.zugeteiltes_projekt === project.id);
+      const table = tableFor(rows, true);
+      return `<article class="print-list project-print-list"><h2>${escapeHtml(project.name)} · Klasse${rows.length === 1 ? "" : "n"}</h2>${table}<button type="button" class="secondary-button copy-list" data-copy-index="${copyIndex - 1}">Liste kopieren</button></article>`;
+    }).join("");
+  elements.printRosters.innerHTML = `<h2 class="print-title">GTS-Projektzuteilung · ${state.semester}. Halbjahr</h2><h2 class="print-section-title">Klassenlisten</h2>${classLists || '<p class="muted">Keine Klassen mit Zuteilungen.</p>'}<h2 class="print-section-title">Teilnehmerlisten nach Projekt</h2>${projectLists}`;
+  elements.printRostersButton.hidden = false;
+}
+
+async function copyRosterList(index) {
+  const table = elements.printRosters?.querySelector(`[data-copy-table="${CSS.escape(index)}"]`);
+  if (!table) return;
+  const plain = [...table.rows].map((row) =>
+    [...row.cells].map((cell) => cell.textContent.trim()).join("\t")
+  ).join("\n");
+  try {
+    if (navigator.clipboard?.write && window.ClipboardItem) {
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/html": new Blob([table.outerHTML], { type: "text/html" }),
+        "text/plain": new Blob([plain], { type: "text/plain" })
+      })]);
+    } else if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(plain);
+    } else {
+      throw new Error("Die Zwischenablage ist in diesem Browser nicht verfügbar.");
+    }
+    setMessage(elements.teacherStatus, "Liste wurde in die Zwischenablage kopiert.", "success");
+  } catch (error) {
+    setMessage(elements.teacherStatus, `Kopieren nicht möglich: ${error.message}`, "error");
+  }
 }
 
 function renderAssignments() {
   if (!elements.assignmentTable) return;
-  const rows = state.submissions;
+  const rows = [...state.submissions].sort((a, b) =>
+    String(a.schueler_klasse || "").localeCompare(String(b.schueler_klasse || ""), "de", { numeric: true })
+      || studentLastName(a.schueler_name).localeCompare(studentLastName(b.schueler_name), "de")
+  );
   if (!rows.length) {
     elements.assignmentTable.innerHTML = '<p class="teacher-empty">Für dieses Halbjahr gibt es noch keine Anmeldungen.</p>';
     return;
@@ -394,8 +565,8 @@ function renderAssignments() {
   elements.assignmentTable.innerHTML = `<table class="teacher-table"><thead><tr><th>Schüler:in</th><th>Klasse</th><th>1. Wunsch</th><th>2. Wunsch</th><th>3. Wunsch</th><th>Begründung</th><th>Zuteilung</th></tr></thead><tbody>${rows.map((row) => {
     const choices = [row.projekt_1_halbjahr_1, row.projekt_1_halbjahr_2, row.projekt_1_halbjahr_3];
     const reason = row.begruendung || "";
-    return `<tr><td>${escapeHtml(row.schueler_name || row.user_id || "Unbekannt")}</td><td>${escapeHtml(row.klassenstufe || "–")}</td>
-      ${choices.map((id) => `<td>${escapeHtml(projectTitle(id))}</td>`).join("")}
+    return `<tr class="${reason ? "has-note" : ""}"><td>${escapeHtml(row.schueler_name || row.user_id || "Unbekannt")}</td><td>${escapeHtml(row.schueler_klasse || row.klassenstufe || "–")}</td>
+      ${choices.map((id) => `<td>${escapeHtml(id ? projectTitle(id) : "–")}</td>`).join("")}
       <td>${reason ? `<span class="reason-highlight" title="${escapeHtml(reason)}">${escapeHtml(reason)}</span>` : "–"}</td>
       <td><select data-assignment="${escapeHtml(row.id)}"><option value="">Noch nicht zugeteilt</option>${assignableProjects.map((project) => {
         const assignedCount = state.submissions.filter((submission) => submission.zugeteiltes_projekt === project.id).length;
@@ -411,13 +582,14 @@ async function loadTeacherDashboard() {
   const semester = Number(elements.teacherSemester?.value || state.semester);
   const requestId = ++teacherRequestId;
   setMessage(elements.teacherStatus, "Lehrerdaten werden geladen …");
-  const [projectsResult, submissionsResult] = await Promise.all([
+  const [projectsResult, submissionsResult, electionResult] = await Promise.all([
     supabaseClient.from("projects").select("*").eq("halbjahr", semester).order("name"),
-    supabaseClient.from("projekt_wuensche").select("*").eq("halbjahr", semester).order("schueler_name")
+    supabaseClient.from("projekt_wuensche").select("*").eq("halbjahr", semester),
+    supabaseClient.from("gts_settings").select("halbjahr, election_open").eq("halbjahr", semester).maybeSingle()
   ]);
   if (requestId !== teacherRequestId) return;
-  if (projectsResult.error || submissionsResult.error) {
-    const error = projectsResult.error || submissionsResult.error;
+  if (projectsResult.error || submissionsResult.error || electionResult.error) {
+    const error = projectsResult.error || submissionsResult.error || electionResult.error;
     state.semester = semester;
     state.teacherProjects = [];
     state.submissions = [];
@@ -430,6 +602,11 @@ async function loadTeacherDashboard() {
   state.teacherProjects = projectsResult.data || [];
   state.submissions = submissionsResult.data || [];
   state.semester = semester;
+  state.electionOpen = electionResult.data?.election_open === true;
+  if (elements.electionOpenToggle) elements.electionOpenToggle.checked = state.electionOpen;
+  if (elements.electionStatus) elements.electionStatus.textContent = state.electionOpen
+    ? "Die Wahl ist geöffnet."
+    : "Die Wahl ist geschlossen.";
   elements.semesterButtons.forEach((button) => {
     const active = Number(button.dataset.semester) === semester;
     button.setAttribute("aria-pressed", String(active));
@@ -442,8 +619,27 @@ async function loadTeacherDashboard() {
   renderElectionOverview();
   renderTeacherProjects();
   renderAssignments();
+  renderPrintRosters();
   setMessage(elements.teacherStatus, `Daten für das ${semester}. Halbjahr geladen.`, "success");
   return true;
+}
+
+async function setElectionOpen(isOpen) {
+  if (!state.isTeacher || !supabaseClient) return;
+  if (elements.electionOpenToggle) elements.electionOpenToggle.disabled = true;
+  const { error } = await supabaseClient.from("gts_settings")
+    .update({ election_open: isOpen })
+    .eq("halbjahr", state.semester);
+  if (error) {
+    if (elements.electionOpenToggle) elements.electionOpenToggle.checked = state.electionOpen;
+    setMessage(elements.teacherStatus, `Wahlstatus konnte nicht geändert werden: ${error.message}`, "error");
+  } else {
+    state.electionOpen = isOpen;
+    if (elements.electionStatus) elements.electionStatus.textContent = isOpen ? "Die Wahl ist geöffnet." : "Die Wahl ist geschlossen.";
+    setMessage(elements.teacherStatus, isOpen ? "Die Wahl wurde geöffnet." : "Die Wahl wurde geschlossen.", "success");
+    renderProjects();
+  }
+  if (elements.electionOpenToggle) elements.electionOpenToggle.disabled = false;
 }
 
 async function createProject(event) {
@@ -459,8 +655,9 @@ async function createProject(event) {
   const capacity = Number(formData.get("max_capacity"));
   const { error } = await supabaseClient.from("projects").insert({
     id: crypto.randomUUID(),
-    name: String(formData.get("name")).trim(),
-    description: String(formData.get("description") || "").trim(),
+    name: cleanText(formData.get("name")),
+    description: cleanText(formData.get("description"), true),
+    room: cleanText(formData.get("room")),
     grades,
     halbjahr: Number(formData.get("halbjahr") || state.semester),
     max_capacity: capacity,
@@ -491,8 +688,9 @@ async function submitProposal(event) {
   }
   const { error } = await supabaseClient.from("projects").insert({
     id: crypto.randomUUID(),
-    name: String(formData.get("name")).trim(),
-    description: String(formData.get("description") || "").trim(),
+    name: cleanText(formData.get("name")),
+    description: cleanText(formData.get("description"), true),
+    room: "",
     grades,
     halbjahr: state.semester,
     max_capacity: 0,
@@ -522,13 +720,17 @@ async function reviewProposal(projectId, decision) {
 
 async function saveCapacity(projectId) {
   const input = document.querySelector(`[data-capacity="${CSS.escape(projectId)}"]`);
+  const roomInput = document.querySelector(`[data-room="${CSS.escape(projectId)}"]`);
   const capacity = Number(input?.value);
   const assigned = state.submissions.filter((row) => row.zugeteiltes_projekt === projectId).length;
   if (!Number.isInteger(capacity) || capacity < assigned || capacity < 0) {
     setMessage(elements.teacherStatus, `Die Kapazität muss mindestens ${assigned} und darf höchstens 500 betragen.`, "error");
     return;
   }
-  const { error } = await supabaseClient.from("projects").update({ max_capacity: capacity }).eq("id", projectId);
+  const { error } = await supabaseClient.from("projects").update({
+    max_capacity: capacity,
+    room: cleanText(roomInput?.value)
+  }).eq("id", projectId);
   if (error) {
     setMessage(elements.teacherStatus, `Kapazität konnte nicht gespeichert werden: ${error.message}`, "error");
     return;
@@ -555,10 +757,48 @@ async function assignProject(submissionId, projectId) {
     await loadTeacherDashboard();
     return;
   }
+
   setMessage(elements.assignmentMessage, "Zuteilung gespeichert.", "success");
   await loadTeacherDashboard();
 }
 
+async function addLateStudent(event) {
+  event.preventDefault();
+  if (!state.isTeacher || !event.currentTarget.reportValidity()) return;
+  const form = event.currentTarget;
+  const values = new FormData(form);
+  const grade = Number(values.get("klassenstufe"));
+  const className = cleanText(values.get("schueler_klasse")).toLowerCase();
+  const name = cleanText(values.get("schueler_name"));
+  if (!name || !new RegExp(`^${grade}[a-z0-9]{0,3}$`, "i").test(className)) {
+    setMessage(elements.lateStudentMessage, "Bitte Vor- und Nachnamen sowie ein gültiges Klassenkürzel angeben.", "error");
+    return;
+  }
+  const projectId = String(values.get("zugeteiltes_projekt") || "");
+  const payload = {
+    user_id: null,
+    schueler_name: name,
+    schueler_klasse: className,
+    klassenstufe: grade,
+    halbjahr: state.semester,
+    begruendung: null,
+    projekt_1_halbjahr_1: null,
+    projekt_1_halbjahr_2: null,
+    projekt_1_halbjahr_3: null,
+    zugeteiltes_projekt: projectId || null
+  };
+  setMessage(elements.lateStudentMessage, "Eintrag wird gespeichert …");
+  const { error } = await supabaseClient.from("projekt_wuensche").insert(payload);
+  if (error) {
+    setMessage(elements.lateStudentMessage, error.code === "23505"
+      ? "Für diesen Namen und diese Klasse gibt es bereits einen Eintrag."
+      : `Eintrag konnte nicht gespeichert werden: ${error.message}`, "error");
+    return;
+  }
+  form.reset();
+  setMessage(elements.lateStudentMessage, "Nachzügler:in wurde gespeichert.", "success");
+  await loadTeacherDashboard();
+}
 function downloadProjectCsv(projectId) {
   const project = state.teacherProjects.find((item) => item.id === projectId);
   const rows = state.submissions.filter((row) => row.zugeteiltes_projekt === projectId);
@@ -568,8 +808,14 @@ function downloadProjectCsv(projectId) {
     return `"${safeCell.replace(/"/g, '""')}"`;
   };
   const csv = [
-    ["Name", "Klassenstufe", "Halbjahr"],
-    ...rows.map((row) => [row.schueler_name || "", row.klassenstufe || "", row.halbjahr])
+    ["Name", "Klasse", "Projekt", "Raum / Treffpunkt", "Halbjahr"],
+    ...sortStudentsByLastName(rows).map((row) => [
+      row.schueler_name || "",
+      row.schueler_klasse || row.klassenstufe || "",
+      project?.name || "",
+      project?.room || "",
+      row.halbjahr
+    ])
   ].map((row) => row.map(quote).join(";")).join("\r\n");
   const projectFileName = (project?.name || "projekt").toLowerCase().replace(/[^a-z0-9]+/g, "-");
   downloadCsv(csv, `${projectFileName}-halbjahr-${state.semester}.csv`);
@@ -675,8 +921,9 @@ async function runAutomaticAssignment() {
 function exportAllCsv() {
   const projectsById = new Map(state.teacherProjects.map((project) => [project.id, project.name]));
   const sortedRows = [...state.submissions].sort((a, b) =>
-    Number(a.klassenstufe) - Number(b.klassenstufe)
-      || String(a.schueler_name || "").localeCompare(String(b.schueler_name || ""), "de")
+    String(a.schueler_klasse || a.klassenstufe || "").localeCompare(
+      String(b.schueler_klasse || b.klassenstufe || ""), "de", { numeric: true }
+    ) || studentLastName(a.schueler_name).localeCompare(studentLastName(b.schueler_name), "de")
   );
   const quote = (value) => {
     const cell = String(value ?? "");
@@ -684,14 +931,17 @@ function exportAllCsv() {
     return `"${safeCell.replace(/"/g, '""')}"`;
   };
   const csv = [
-    ["Klasse", "Name", "1. Wunsch", "2. Wunsch", "3. Wunsch", "Zugewiesenes Projekt", "Begründung", "Halbjahr"],
+    ["Klasse", "Name", "1. Wunsch", "2. Wunsch", "3. Wunsch", "Zugewiesenes Projekt", "Raum / Treffpunkt", "Begründung", "Halbjahr"],
     ...sortedRows.map((row) => [
-      row.klassenstufe,
+      row.schueler_klasse || row.klassenstufe,
       row.schueler_name,
       projectsById.get(row.projekt_1_halbjahr_1) || row.projekt_1_halbjahr_1,
       projectsById.get(row.projekt_1_halbjahr_2) || row.projekt_1_halbjahr_2,
       projectsById.get(row.projekt_1_halbjahr_3) || row.projekt_1_halbjahr_3,
       projectsById.get(row.zugeteiltes_projekt) || "",
+      projectsById.get(row.zugeteiltes_projekt)
+        ? state.teacherProjects.find((project) => project.id === row.zugeteiltes_projekt)?.room || ""
+        : "",
       row.begruendung || "",
       row.halbjahr
     ])
@@ -708,6 +958,50 @@ function downloadCsv(csv, filename) {
   window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
+function printRosters() {
+  document.body.classList.add("print-rosters");
+  const finishPrint = () => document.body.classList.remove("print-rosters");
+  window.addEventListener("afterprint", finishPrint, { once: true });
+  window.print();
+  window.setTimeout(finishPrint, 30000);
+}
+
+function showQrDialog() {
+  if (!state.isTeacher || !elements.qrDialog) return;
+  elements.qrDialog.showModal();
+}
+
+function printQrCode() {
+  document.body.classList.add("print-qr");
+  const finishPrint = () => document.body.classList.remove("print-qr");
+  window.addEventListener("afterprint", finishPrint, { once: true });
+  window.print();
+  window.setTimeout(finishPrint, 30000);
+}
+
+async function resetSchoolYear() {
+  if (!state.isTeacher || !supabaseClient) return;
+  const confirmed = window.confirm("Achtung: Alle Schülerwahlen und offenen Vorschläge werden unwiderruflich gelöscht. Projekte werden deaktiviert und die Wahl geschlossen. Fortfahren?");
+  if (!confirmed) return;
+  const confirmation = window.prompt('Zur Bestätigung genau "SCHULJAHR ZURÜCKSETZEN" eingeben:');
+  if (confirmation !== "SCHULJAHR ZURÜCKSETZEN") {
+    setMessage(elements.resetMessage, "Zurücksetzen abgebrochen; der Bestätigungstext stimmte nicht.", "error");
+    return;
+  }
+  elements.resetSchoolYearButton.disabled = true;
+  setMessage(elements.resetMessage, "Schuljahr wird zurückgesetzt …");
+  const { error } = await supabaseClient.rpc("reset_gts_school_year", {
+    p_confirmation: confirmation
+  });
+  elements.resetSchoolYearButton.disabled = false;
+  if (error) {
+    setMessage(elements.resetMessage, `Zurücksetzen fehlgeschlagen: ${error.message}`, "error");
+    return;
+  }
+  setMessage(elements.resetMessage, "Wahlen gelöscht, Projekte deaktiviert und Wahl geschlossen.", "success");
+  await loadTeacherDashboard();
+}
+
 async function changeSemester(semester) {
   if (state.automaticAssignmentRunning) return;
   state.semester = Number(semester);
@@ -716,7 +1010,7 @@ async function changeSemester(semester) {
     button.classList.toggle("active", Number(button.dataset.semester) === state.semester);
   });
   if (elements.teacherSemester) elements.teacherSemester.value = String(state.semester);
-  await fetchStudentProjects();
+  await Promise.all([fetchStudentProjects(), fetchElectionStatus(state.semester)]);
   await loadStudentPreferences();
   if (state.isTeacher) {
     if (elements.teacherSemester) elements.teacherSemester.value = String(state.semester);
@@ -795,8 +1089,25 @@ function setupEventListeners() {
     else setMessage(elements.teacherStatus, "Dieses Konto hat keine Lehrkraftrolle.", "error");
   });
   elements.teacherSemester?.addEventListener("change", loadTeacherDashboard);
+  elements.electionOpenToggle?.addEventListener("change", (event) => setElectionOpen(event.currentTarget.checked));
   elements.automaticAssignmentButton?.addEventListener("click", runAutomaticAssignment);
   elements.exportAllButton?.addEventListener("click", exportAllCsv);
+  elements.lateStudentForm?.addEventListener("submit", addLateStudent);
+  elements.lateStudentForm?.elements.klassenstufe?.addEventListener("change", renderTeacherProjects);
+  elements.printRostersButton?.addEventListener("click", printRosters);
+  elements.resetSchoolYearButton?.addEventListener("click", resetSchoolYear);
+  elements.showQrButton?.addEventListener("click", showQrDialog);
+  document.querySelector("#closeQrDialog")?.addEventListener("click", () => elements.qrDialog?.close());
+  document.querySelector("#printQrButton")?.addEventListener("click", printQrCode);
+  elements.assignmentTable?.addEventListener("click", (event) => {
+    const copyButton = event.target.closest("[data-copy-index]");
+    if (copyButton) copyRosterList(copyButton.dataset.copyIndex);
+  });
+  elements.printRosters?.addEventListener("click", (event) => {
+    const copyButton = event.target.closest("[data-copy-index]");
+    if (copyButton) copyRosterList(copyButton.dataset.copyIndex);
+  });
+  document.querySelector("#refreshTeacher")?.addEventListener("click", loadTeacherDashboard);
   elements.teacherProjectForm?.addEventListener("submit", createProject);
   elements.proposalForm?.addEventListener("submit", submitProposal);
   elements.teacherProjectList?.addEventListener("click", (event) => {

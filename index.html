@@ -29,7 +29,7 @@
         <div class="hero-copy">
           <span class="eyebrow">Schuljahr 2026 / 2027</span>
           <h1>Finde dein <em>neues Projekt.</em></h1>
-          <p>Entdecke die Angebote deiner GTS und wähle deine drei Favoriten. Wir versuchen, deinen Erstwunsch zu berücksichtigen.</p>
+          <p>Entdecke die Projekte und wähle deine drei Favoriten.</p>
           <p class="demo-notice"><strong>Hinweis:</strong> Lehrkräfte sehen echte Wünsche nur mit einem von der Schul-IT freigeschalteten Lehrkraft-Konto.</p>
         </div>
         <div class="year-card" aria-label="Anmeldezeitraum">
@@ -129,20 +129,14 @@
               <span class="choice-count" id="choiceCounter">0 von 3 Wünschen ausgewählt</span>
             </div>
 
-                <div class="auth-card">
-                  <button class="microsoft-button" id="signInButton" type="button">Mit Microsoft-Schulkonto anmelden</button>
-                  <button class="signout-button" id="signOutButton" type="button" hidden>Abmelden</button>
-                  <p id="authStatus" role="status" aria-live="polite">Microsoft-Anmeldung ist optional. Im Testmodus kannst du auch ohne Konto absenden.</p>
-                  <p class="anonymous-warning">Ohne Anmeldung wird dein Name mit den Wünschen gespeichert. Verwende im Testmodus nur Testdaten. Anonyme Testeinträge können später nicht selbst bearbeitet werden.</p>
-                </div>
-
                 <fieldset id="preferenceFields">
+                <div class="election-closed" id="electionClosed" role="alert" hidden>Die Projektwahl ist bereits beendet.</div>
                 <label class="grade-select student-name-field" id="studentNameField">
-                  <span>Dein Name (Testmodus)</span>
+                  <span>Vor- und Nachname</span>
                   <input type="text" id="studentName" name="studentName" maxlength="120" autocomplete="name" placeholder="Vor- und Nachname" required />
                 </label>
                 <label class="grade-select">
-                  <span>Deine Klassenstufe</span>
+                  <span>Deine Klasse</span>
                   <select name="studentGrade" id="studentGrade" required>
                     <option value="">Klasse auswählen</option>
                     <option value="5">Klasse 5</option>
@@ -150,6 +144,10 @@
                     <option value="7">Klasse 7</option>
                     <option value="8">Klasse 8</option>
                   </select>
+                </label>
+                <label class="grade-select">
+                  <span>Klassenkürzel, z. B. 5a</span>
+                  <input type="text" id="studentClass" name="studentClass" maxlength="5" pattern="[5-8][A-Za-z0-9]{0,3}" autocomplete="off" placeholder="5a" required />
                 </label>
             <div class="choice-fields">
               <label>
@@ -184,6 +182,12 @@
         </aside>
       </section>
 
+      <section class="submission-confirmation" id="submissionConfirmation" hidden aria-live="assertive">
+        <div class="confirmation-icon" aria-hidden="true">✓</div>
+        <h1>Deine Wahl wurde gespeichert!</h1>
+        <p>Du kannst dieses Fenster jetzt schließen.</p>
+      </section>
+
       <section class="teacher-section" id="lehrerbereich" hidden>
         <div class="teacher-heading">
           <div>
@@ -193,6 +197,8 @@
           <div class="teacher-actions">
             <button class="microsoft-button" id="teacherLoginButton" type="button">Mit Lehrkraft-Konto anmelden</button>
             <button class="secondary-button" id="refreshTeacher" type="button" hidden>Aktualisieren</button>
+            <button class="secondary-button" id="showQrButton" type="button">QR-Code für die Wahl</button>
+            <button class="secondary-button" id="printRostersButton" type="button" hidden>Alle Listen drucken</button>
             <label class="semester-select">Halbjahr
               <select id="teacherSemester">
                 <option value="1">1. Halbjahr</option>
@@ -203,10 +209,15 @@
         </div>
         <p class="teacher-intro" id="teacherStatus">Nur von der Schul-IT freigeschaltete Lehrkraft-Konten können Anmeldungen und Zuteilungen sehen.</p>
         <div class="teacher-dashboard" id="teacherDashboard" hidden>
+          <div class="election-control">
+            <label class="toggle-label"><input type="checkbox" id="electionOpenToggle"> <strong>Wahl geöffnet</strong></label>
+            <span id="electionStatus" role="status">Wahlstatus wird geladen …</span>
+          </div>
           <form class="project-create-form" id="teacherProjectForm">
             <h3>Projekt anlegen</h3>
             <label class="grade-select"><span>Titel</span><input name="name" maxlength="100" required /></label>
             <label class="grade-select"><span>Beschreibung</span><textarea name="description" maxlength="1000" rows="2"></textarea></label>
+            <label class="grade-select"><span>Raum / Treffpunkt</span><input name="room" maxlength="100" placeholder="z. B. Raum 12" /></label>
             <fieldset class="grade-checks">
               <legend>Zugelassene Klassen</legend>
               <label><input type="checkbox" name="grades" value="5" /> 5</label>
@@ -224,20 +235,52 @@
           <div class="teacher-proposals" id="proposalList"></div>
           <div class="teacher-heading subsection-heading"><h3>Wahl-Übersicht</h3></div>
           <div class="election-overview" id="electionOverview" aria-live="polite"></div>
+          <div class="class-completeness" id="classCompleteness" aria-live="polite"></div>
           <div class="teacher-heading subsection-heading roster-heading">
             <h3>Schülerwünsche &amp; Zuteilungen</h3>
             <div class="roster-actions">
-              <button class="secondary-button" id="automaticAssignment" type="button">Automatische Zuteilung</button>
+              <button class="primary-button" id="automaticAssignment" type="button">Schüler automatisch zuteilen</button>
               <button class="secondary-button" id="exportAllCsv" type="button">Als CSV/Excel exportieren</button>
             </div>
           </div>
           <p class="form-message" id="automaticAssignmentMessage" role="status" aria-live="polite"></p>
           <div class="teacher-table-wrap" id="assignmentTable"></div>
           <p class="form-message" id="assignmentMessage" role="status" aria-live="polite"></p>
+          <form class="late-student-form" id="lateStudentForm">
+            <h3>Nachzügler:in eintragen</h3>
+            <label class="grade-select"><span>Vor- und Nachname</span><input name="schueler_name" maxlength="120" required /></label>
+            <label class="grade-select"><span>Klassenstufe</span><select name="klassenstufe" required><option value="">Klasse auswählen</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select></label>
+            <label class="grade-select"><span>Klassenkürzel (z. B. 5a)</span><input name="schueler_klasse" maxlength="5" pattern="[5-8][A-Za-z0-9]{0,3}" required /></label>
+            <label class="grade-select"><span>Direkt zuweisen (optional)</span><select name="zugeteiltes_projekt" id="lateStudentProject"><option value="">Noch nicht zuweisen</option></select></label>
+            <button class="secondary-button" type="submit">Nachzügler:in speichern</button>
+            <p class="form-message" id="lateStudentMessage" role="status" aria-live="polite"></p>
+          </form>
+          <section class="print-rosters" id="printRosters" aria-label="Druckfertige Klassen- und Projektlisten"></section>
+          <section class="year-reset">
+            <h3>Schuljahr zurücksetzen</h3>
+            <p>Löscht Wahlzettel und offene Vorschläge und deaktiviert alle Projekte. Diese Aktion kann nicht rückgängig gemacht werden.</p>
+            <button class="danger-button" id="resetSchoolYear" type="button">Schuljahr zurücksetzen …</button>
+            <p class="form-message" id="resetMessage" role="status" aria-live="polite"></p>
+          </section>
         </div>
         <p class="teacher-notice">Zugriff auf echte Schülerdaten ist durch Supabase Row Level Security auf Konten mit der von der Schul-IT gesetzten Rolle <code>teacher</code> beschränkt.</p>
       </section>
     </main>
+
+    <footer class="site-footer">
+      <p>Die Daten werden ausschließlich schulintern für die GTS-Projektzuteilung gespeichert und nach Abschluss der Zuteilung durch die Schule gelöscht.</p>
+    </footer>
+
+    <dialog id="qrDialog" class="qr-dialog">
+      <div class="qr-dialog-content">
+        <button type="button" class="dialog-close" id="closeQrDialog" aria-label="Schließen">×</button>
+        <h2>Projektwahl öffnen</h2>
+        <img src="assets/voting-qr.svg" alt="QR-Code zur GTS-Projektwahl" width="280" height="280" />
+        <p>QR-Code scannen und ohne Passwort abstimmen.</p>
+        <a href="https://alessia931.github.io/school-project-registration/">alessia931.github.io/school-project-registration</a>
+        <button type="button" class="secondary-button" id="printQrButton">QR-Code drucken</button>
+      </div>
+    </dialog>
 
     <div class="toast" id="toast" role="status" aria-live="polite" hidden>
       <span class="toast-icon">✓</span>
