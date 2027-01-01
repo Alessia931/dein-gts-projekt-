@@ -11,7 +11,7 @@ geschützten Dashboard.
    Client-ID und Client-Secret gehören nur in Supabase, niemals in diese Website.
 2. Unter **Authentication → URL Configuration** die Website-Adresse als Site
    URL und Redirect URL eintragen. Für GitHub Pages ist sie
-   `https://alessia931.github.io/school-project-registration/`.
+   `https://alessia931.github.io/dein-gts-projekt-/`.
 3. Den vollständigen Inhalt von `supabase/schema.sql` im Supabase SQL Editor
    ausführen. Das Skript erstellt bzw. migriert `projects` und
    `projekt_wuensche`, richtet Semester, Projektstatus und Kapazitäten ein und
