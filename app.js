@@ -1,5 +1,5 @@
 const CONFIG = Object.freeze({
-  votingDeadline: "2027-09-18T23:59:59+02:00"
+  votingDeadline: "2027-09-30T23:59:59+02:00"
 });
 
 const projectPalette = ["#e6f3ee", "#f7eee2", "#e9eff8", "#f5e8eb", "#eff1df", "#e9e7f5"];
@@ -558,7 +558,7 @@ function renderTeacherProjects() {
   const proposals = state.teacherProjects.filter((project) => project.status === "pending");
   if (elements.proposalList) {
     elements.proposalList.innerHTML = proposals.length ? proposals.map((project) =>
-      `<article class="proposal-review"><div><h3>${escapeHtml(project.name)}</h3><p>Klassen ${(project.grades || []).map(escapeHtml).join(", ")} · vorgeschlagen von Schüler:in</p><p>${escapeHtml(project.description || "")}</p></div>
+      `<article class="proposal-review"><div><h3>${escapeHtml(project.name)}</h3><p>Projektwunsch für Klassen ${(project.grades || []).map(escapeHtml).join(", ")} · vorgeschlagen von ${escapeHtml(project.proposer_name || "Schüler:in")} (${escapeHtml(project.proposer_class || "Klasse unbekannt")})</p><p>${escapeHtml(project.description || "")}</p></div>
       ${project.wants_to_lead ? `<p><strong>Leitung gewünscht:</strong> ${escapeHtml(project.leader_name)} (${escapeHtml(String(project.leader_age))} J., Klasse ${escapeHtml(project.leader_class)})${project.co_leaders ? ` – Mitstreiter: ${escapeHtml(project.co_leaders)}` : ""}</p>` : "<p><em>Nur Projektidee (keine eigene Leitung)</em></p>"}
       <div class="proposal-review-actions"><button type="button" class="approve" data-review-proposal="${escapeHtml(project.id)}" data-decision="approve">Freigeben</button>
       <button type="button" class="reject" data-review-proposal="${escapeHtml(project.id)}" data-decision="reject">Ablehnen</button></div></article>`
@@ -895,8 +895,22 @@ async function submitProposal(event) {
 
   const formData = new FormData(form);
   const grades = [...form.querySelectorAll('input[name="proposal-grades"]:checked')].map((el) => Number(el.value));
+  const proposerName = cleanText(formData.get("proposer_name"));
+  const proposerClass = cleanText(formData.get("proposer_class")).toLowerCase();
   if (!grades.length) {
     setMessage(elements.proposalMessage, "Bitte wähle mindestens eine Klassenstufe.", "error");
+    return;
+  }
+  if (!proposerName || proposerName.length > 120) {
+    setMessage(elements.proposalMessage, "Bitte trage deinen Namen ein.", "error");
+    return;
+  }
+  if (!/^[5-8][a-z0-9]{0,3}$/i.test(proposerClass)) {
+    setMessage(elements.proposalMessage, "Bitte trage eine gültige Klasse ein, zum Beispiel 5a.", "error");
+    return;
+  }
+  if (!supabaseClient) {
+    setMessage(elements.proposalMessage, "Die Datenbank ist nicht konfiguriert. Bitte später erneut versuchen.", "error");
     return;
   }
 
@@ -927,6 +941,8 @@ async function submitProposal(event) {
     is_active: false,
     status: "pending",
     proposed_by: state.session?.user?.id || null,
+    proposer_name: proposerName,
+    proposer_class: proposerClass,
     wants_to_lead: wantsToLead,
     leader_name: wantsToLead ? leaderName : null,
     leader_age: wantsToLead ? Number(leaderAgeRaw) : null,

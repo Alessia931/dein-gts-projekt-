@@ -45,6 +45,11 @@ geschützten Dashboard.
   Mehrfacheinträge, verifiziert aber nicht die Identität; die Schul-IT sollte
   deshalb den Wahl-Link schützen oder eine verifizierte Schüleranmeldung
   einrichten, bevor echte personenbezogene Daten gesammelt werden.
+- Projektvorschläge können ebenfalls ohne Konto übermittelt werden; Name und
+  Klasse der vorschlagenden Person werden zur schulischen Prüfung gespeichert.
+  Das Enddatum steht zentral in `CONFIG.votingDeadline` in `app.js`. Der
+  Wahlstatus muss zusätzlich in `gts_settings` geöffnet sein; das Enddatum
+  allein ändert den Supabase-Status nicht.
 - Der Verwaltungsbereich wird nur bei aktiver Supabase-Session und
   vertrauenswürdiger `app_metadata.role = teacher` angezeigt. Lehrkräfte können
   sich abmelden und das Schülerwahlformular mit ihrem eigenen Konto testen.

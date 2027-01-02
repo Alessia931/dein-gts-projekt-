@@ -101,7 +101,9 @@
           <p class="muted" id="projectEmpty" hidden></p>
           <form class="proposal-form" id="projectProposalForm">
             <h3>Projektidee vorschlagen</h3>
-            <p>Vorschläge werden erst nach Prüfung durch eine Lehrkraft für alle angezeigt. Anmeldung mit dem Schul-Microsoft-Konto erforderlich.</p>
+            <p>Vorschläge werden erst nach Prüfung durch eine Lehrkraft angezeigt. Du kannst sie ohne Login mit deinem Namen und deiner Klasse einreichen.</p>
+            <label class="grade-select"><span>Dein Name</span><input name="proposer_name" maxlength="120" autocomplete="name" required placeholder="Vor- und Nachname" /></label>
+            <label class="grade-select"><span>Deine Klasse</span><input name="proposer_class" maxlength="5" pattern="[5-8][A-Za-z0-9]{0,3}" required placeholder="z. B. 5a" /></label>
             <label class="grade-select">
               <span>Projekttitel</span>
               <input name="name" maxlength="100" required placeholder="Name der Projektidee" />

@@ -13,8 +13,15 @@ create table if not exists public.projects (
   max_capacity integer not null default 0 check (max_capacity >= 0),
   status text not null default 'approved'
     check (status in ('pending', 'approved', 'rejected')),
+  proposer_name text not null default '',
+  proposer_class text not null default '',
   proposed_by uuid references auth.users (id) on delete set null,
   created_by uuid references auth.users (id) on delete set null,
+  wants_to_lead boolean not null default false,
+  leader_name text,
+  leader_age smallint,
+  leader_class text,
+  co_leaders text,
   created_at timestamptz not null default now()
 );
 
@@ -24,8 +31,15 @@ alter table public.projects
   add column if not exists halbjahr smallint not null default 1,
   add column if not exists max_capacity integer not null default 15,
   add column if not exists status text not null default 'approved',
+  add column if not exists proposer_name text not null default '',
+  add column if not exists proposer_class text not null default '',
   add column if not exists proposed_by uuid references auth.users (id) on delete set null,
   add column if not exists created_by uuid references auth.users (id) on delete set null,
+  add column if not exists wants_to_lead boolean not null default false,
+  add column if not exists leader_name text,
+  add column if not exists leader_age smallint,
+  add column if not exists leader_class text,
+  add column if not exists co_leaders text,
   add column if not exists created_at timestamptz not null default now();
 
 create table if not exists public.gts_schema_migrations (
@@ -278,6 +292,31 @@ create policy "Students can propose projects"
     and coalesce(auth.jwt() -> 'app_metadata' ->> 'role', 'student') = 'student'
   );
 
+drop policy if exists "Anonymous students can propose projects" on public.projects;
+create policy "Anonymous students can propose projects"
+  on public.projects for insert to anon
+  with check (
+    proposed_by is null
+    and status = 'pending'
+    and is_active = false
+    and max_capacity = 0
+    and char_length(trim(proposer_name)) between 1 and 120
+    and proposer_class ~* '^[5-8][a-z0-9]{0,3}$'
+    and cardinality(grades) > 0
+    and grades <@ array[5, 6, 7, 8]::smallint[]
+    and char_length(name) between 1 and 100
+    and char_length(description) <= 1000
+    and (
+      not wants_to_lead
+      or (
+        char_length(trim(coalesce(leader_name, ''))) between 1 and 120
+        and leader_age between 8 and 25
+        and char_length(trim(coalesce(leader_class, ''))) between 1 and 20
+        and char_length(coalesce(co_leaders, '')) <= 500
+      )
+    )
+  );
+
 drop policy if exists "Teachers can create projects" on public.projects;
 create policy "Teachers can create projects"
   on public.projects for insert to authenticated
@@ -390,6 +429,7 @@ create policy "Teachers can delete school-year records"
   );
 
 grant select on public.projects to anon, authenticated;
+grant insert on public.projects to anon;
 grant insert, update on public.projects to authenticated;
 revoke all on public.projekt_wuensche from public, anon;
 grant insert on public.projekt_wuensche to anon;
