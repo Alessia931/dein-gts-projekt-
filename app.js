@@ -1658,4 +1658,40 @@ if (langSelect) {
   applyLanguage(savedLang);
   langSelect.addEventListener("change", (e) => applyLanguage(e.target.value));
 }
+// --- 4. Klare Bestätigung nach Schüler-Wahl & Lehrer-Login ---
+const observer = new MutationObserver(() => {
+  // 1. Schüler-Bestätigung erzwingen (falls CSS hidden überschreibt)
+  if (document.body.classList.contains("submission-complete") && elements.submissionConfirmation) {
+    elements.submissionConfirmation.hidden = false;
+    elements.submissionConfirmation.style.display = "block";
+    elements.submissionConfirmation.scrollIntoView({ behavior: "smooth" });
+  }
+  // 2. Erfolgs-Meldung nach Lehrer-Login anzeigen
+  if (state.isTeacher && elements.teacherStatus) {
+    elements.teacherStatus.hidden = false;
+    elements.teacherStatus.textContent = "✓ Sie haben sich erfolgreich angemeldet! Alle Schülerwünsche und Projektideen wurden geladen.";
+    elements.teacherStatus.style.cssText = "display:block !important; background:#dcfce7 !important; color:#166534 !important; padding:12px 16px; border-radius:8px; font-weight:bold; margin:12px 0;";
+  }
+});
+observer.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["class", "hidden"] });
+
+// Auch den Absende-Button beim Klicken direkt optisch bestätigen
+elements.registrationForm?.addEventListener("submit", () => {
+  const btn = document.getElementById("submitPreferences");
+  if (btn && elements.registrationForm.checkValidity()) {
+    btn.textContent = "✓ Wünsche werden abgeschickt …";
+    btn.style.background = "#16a34a";
+    btn.style.color = "#ffffff";
+  }
+});
+
+// Klick auf "Lehrerbereich" oben in der Leiste sauber öffnen
+document.querySelector('a[href="#lehrerbereich"]')?.addEventListener("click", (e) => {
+  e.preventDefault();
+  if (!state.isTeacher) {
+    state.showTeacherLogin = true;
+    updateAuthUi();
+  }
+  elements.teacherPage?.scrollIntoView({ behavior: "smooth" });
+});
 
