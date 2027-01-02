@@ -325,6 +325,19 @@ create policy "Students can insert only their own preferences"
     and coalesce(auth.jwt() -> 'app_metadata' ->> 'role', 'student') = 'student'
   );
 
+drop policy if exists "Teachers can submit their own test preferences" on public.projekt_wuensche;
+create policy "Teachers can submit their own test preferences"
+  on public.projekt_wuensche for insert to authenticated
+  with check (
+    auth.uid() = user_id
+    and zugeteiltes_projekt is null
+    and auth.jwt() -> 'app_metadata' ->> 'role' = 'teacher'
+    and exists (
+      select 1 from public.gts_settings settings
+      where settings.halbjahr = public.projekt_wuensche.halbjahr and settings.election_open
+    )
+  );
+
 drop policy if exists "Anonymous test submissions have no user id" on public.projekt_wuensche;
 create policy "Anonymous test submissions have no user id"
   on public.projekt_wuensche for insert to anon

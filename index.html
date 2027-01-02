@@ -215,7 +215,7 @@
       </section>
 
       <section class="teacher-section" id="lehrerbereich" hidden>
-        <div class="teacher-heading">
+        <div class="teacher-heading" id="teacherHeading">
           <div>
             <span class="section-kicker">Für Lehrkräfte</span>
             <h2>Projektverwaltung &amp; Zuteilung</h2>
@@ -224,6 +224,7 @@
             <button class="secondary-button" id="refreshTeacher" type="button" hidden>Aktualisieren</button>
             <button class="secondary-button" id="showQrButton" type="button">QR-Code für die Wahl</button>
             <button class="secondary-button" id="printRostersButton" type="button" hidden>Alle Listen drucken</button>
+            <button class="danger-button" id="teacherSignOutButton" type="button" hidden>Abmelden</button>
             <label class="semester-select">Halbjahr
               <select id="teacherSemester">
                 <option value="1">1. Halbjahr</option>
@@ -232,7 +233,7 @@
             </label>
           </div>
         </div>
-        <p class="teacher-intro" id="teacherStatus">Nur von der Schul-IT freigeschaltete Lehrkraft-Konten können Anmeldungen und Zuteilungen sehen.</p>
+        <p class="teacher-intro" id="teacherStatus" hidden>Nur von der Schul-IT freigeschaltete Lehrkraft-Konten können Anmeldungen und Zuteilungen sehen.</p>
         <form class="teacher-login-form" id="teacherLoginForm" hidden>
           <h3>Lehrkraft-Login</h3>
           <label class="grade-select"><span>E-Mail-Adresse</span><input type="email" name="email" id="teacherEmail" autocomplete="username" required /></label>

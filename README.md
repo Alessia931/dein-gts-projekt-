@@ -45,6 +45,10 @@ geschützten Dashboard.
   Mehrfacheinträge, verifiziert aber nicht die Identität; die Schul-IT sollte
   deshalb den Wahl-Link schützen oder eine verifizierte Schüleranmeldung
   einrichten, bevor echte personenbezogene Daten gesammelt werden.
+- Der Verwaltungsbereich wird nur bei aktiver Supabase-Session und
+  vertrauenswürdiger `app_metadata.role = teacher` angezeigt. Lehrkräfte können
+  sich abmelden und das Schülerwahlformular mit ihrem eigenen Konto testen.
+  Dafür muss die Schul-IT dieses aktualisierte Schema erneut ausführen.
 - Lehrkräfte können Projekte anlegen, aktivieren/deaktivieren, Kapazitäten
   bearbeiten, Vorschläge freigeben oder ablehnen, Wünsche je Halbjahr ansehen,
   Räume/Treffpunkte hinterlegen, Wahlzeiträume öffnen/schließen, Teilnehmende

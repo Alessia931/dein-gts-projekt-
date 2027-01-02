@@ -47,6 +47,10 @@ const elements = {
   signOutButton: document.querySelector("#signOutButton"),
   teacherSection: document.querySelector("#teacherDashboard"),
   teacherPage: document.querySelector("#lehrerbereich"),
+  teacherHeading: document.querySelector("#teacherHeading"),
+  teacherActions: document.querySelector("#teacherHeading .teacher-actions"),
+  teacherSignOutButton: document.querySelector("#teacherSignOutButton"),
+  teacherNotice: document.querySelector("#lehrerbereich .teacher-notice"),
   teacherLoginForm: document.querySelector("#teacherLoginForm"),
   teacherLoginEmail: document.querySelector("#teacherEmail"),
   teacherLoginPassword: document.querySelector("#teacherPassword"),
@@ -390,12 +394,18 @@ function updateAuthUi() {
   }
   if (elements.teacherPage) elements.teacherPage.hidden = !state.isTeacher && !state.showTeacherLogin;
   if (elements.teacherSection) elements.teacherSection.hidden = !state.isTeacher;
+  if (elements.teacherHeading) elements.teacherHeading.hidden = !state.isTeacher;
+  if (elements.teacherActions) elements.teacherActions.hidden = !state.isTeacher;
+  if (elements.teacherStatus) elements.teacherStatus.hidden = !state.isTeacher;
+  if (elements.teacherNotice) elements.teacherNotice.hidden = !state.isTeacher;
   if (elements.teacherLoginForm) elements.teacherLoginForm.hidden = state.isTeacher;
+  if (elements.teacherSignOutButton) elements.teacherSignOutButton.hidden = !state.isTeacher;
 }
 
 async function handleAuthSession(session) {
   state.session = session;
-  state.isTeacher = session?.user?.app_metadata?.role === "teacher";
+  state.isTeacher = Boolean(session?.access_token)
+    && session?.user?.app_metadata?.role === "teacher";
   updateAuthUi();
   await Promise.all([fetchStudentProjects(), fetchElectionStatus(state.semester)]);
   await loadStudentPreferences();
@@ -422,7 +432,8 @@ async function signIn(event) {
       setMessage(elements.teacherLoginMessage, "E-Mail oder Passwort falsch. Bitte erneut versuchen.", "error");
       return;
     }
-    const isAuthorizedTeacher = data.user?.app_metadata?.role === "teacher";
+    const isAuthorizedTeacher = Boolean(data.session?.access_token)
+      && data.user?.app_metadata?.role === "teacher";
     if (!isAuthorizedTeacher) {
       if (elements.teacherLoginPassword) elements.teacherLoginPassword.value = "";
       await supabaseClient.auth.signOut();
@@ -453,10 +464,6 @@ async function submitRegistration(event) {
       ? "Die Projektwahl ist bereits beendet."
       : "Die Projektwahl ist derzeit geschlossen.", "error");
     renderProjects();
-    return;
-  }
-  if (state.isTeacher) {
-    setMessage(elements.registrationMessage, "Bitte nutze für Testzwecke ein Schülerkonto oder melde dich ab.", "error");
     return;
   }
   const ids = getSelectedProjectIds();
@@ -515,7 +522,9 @@ async function submitRegistration(event) {
     return;
   }
   elements.main?.querySelectorAll(":scope > section").forEach((section) => {
-    if (section !== elements.submissionConfirmation) section.hidden = true;
+    if (section !== elements.submissionConfirmation && (!state.isTeacher || section !== elements.teacherPage)) {
+      section.hidden = true;
+    }
   });
   if (elements.submissionConfirmation) elements.submissionConfirmation.hidden = false;
   document.body.classList.add("submission-complete");
@@ -1289,6 +1298,8 @@ function setupEventListeners() {
       }
       return;
     }
+    state.showTeacherLogin = false;
+    updateAuthUi();
     document.querySelector("#registration")?.scrollIntoView({ behavior: "smooth" });
   }));
   elements.semesterButtons.forEach((button) => button.addEventListener("click", () => changeSemester(button.dataset.semester)));
@@ -1414,6 +1425,17 @@ elements.projectGrid?.addEventListener("click", async (event) => {
   elements.signOutButton?.addEventListener("click", async () => {
     const { error } = await supabaseClient.auth.signOut();
     if (error) setMessage(elements.registrationMessage, `Abmeldung fehlgeschlagen: ${error.message}`, "error");
+  });
+  elements.teacherSignOutButton?.addEventListener("click", async () => {
+    if (!supabaseClient) return;
+    elements.teacherSignOutButton.disabled = true;
+    const { error } = await supabaseClient.auth.signOut();
+    if (error) {
+      elements.teacherSignOutButton.disabled = false;
+      setMessage(elements.teacherStatus, `Abmeldung fehlgeschlagen: ${error.message}`, "error");
+      return;
+    }
+    window.location.reload();
   });
   elements.teacherLoginForm?.addEventListener("submit", signIn);
   elements.teacherSemester?.addEventListener("change", loadTeacherDashboard);
