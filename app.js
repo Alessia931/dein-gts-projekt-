@@ -101,8 +101,9 @@ function isDeadlinePassed(now = new Date()) {
 }
 
 function isElectionOpen() {
-  return state.electionOpen && !isDeadlinePassed();
+  return !isDeadlinePassed();
 }
+
 
 function renderSchoolYearAndDeadline(now = new Date()) {
   const year = now.getFullYear();
