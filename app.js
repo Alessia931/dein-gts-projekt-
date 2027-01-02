@@ -529,6 +529,12 @@ async function submitRegistration(event) {
   });
   if (elements.submissionConfirmation) elements.submissionConfirmation.hidden = false;
   document.body.classList.add("submission-complete");
+  const toast = document.getElementById("toast");
+if (toast) {
+  toast.hidden = false;
+  setTimeout(() => { toast.hidden = true; }, 6000);
+}
+
 }
 function renderTeacherProjects() {
   if (!elements.teacherProjectList) return;
@@ -1534,3 +1540,122 @@ async function initialize() {
 }
 
 initialize();
+// --- 1. Projekt löschen im Lehrerbereich ---
+elements.projectGrid?.addEventListener("click", async (event) => {
+  const deleteProjectBtn = event.target.closest("[data-delete-project]");
+  if (!deleteProjectBtn || !state.isTeacher || !supabaseClient) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const projectId = deleteProjectBtn.dataset.deleteProject;
+  if (!confirm("Möchtest du dieses Projekt wirklich dauerhaft löschen?")) return;
+  const { error } = await supabaseClient.from("projects").delete().eq("id", projectId);
+  if (error) {
+    alert("Projekt konnte nicht gelöscht werden: " + error.message);
+  } else {
+    await Promise.all([fetchStudentProjects(), loadTeacherDashboard()]);
+  }
+});
+
+// --- 2. Bestätigungs-Popup beim Absenden der Wahl ---
+elements.registrationForm?.addEventListener("submit", () => {
+  window.setTimeout(() => {
+    if (document.body.classList.contains("submission-complete")) {
+      const toast = document.getElementById("toast");
+      if (toast) {
+        toast.hidden = false;
+        setTimeout(() => { toast.hidden = true; }, 6000);
+      }
+    }
+  }, 800);
+});
+
+// --- 3. Mehrsprachigkeit (DE / EN / UK / TR / AR) ---
+const UI_TRANSLATIONS = {
+  de: {
+    heroTitle: "Finde dein neues Projekt.",
+    heroSub: "Entdecke die Projekte und wähle deine drei Favoriten.",
+    roleTitle: "Ich bin …",
+    studentLabel: "Schüler:in",
+    teacherLabel: "Lehrkraft",
+    catalogTitle: "Finde dein Projekt",
+    proposalTitle: "Projektidee vorschlagen",
+    wishesTitle: "Projektwünsche",
+    submitBtn: "Anmeldung absenden →",
+    savedTitle: "Deine Wahl wurde gespeichert!"
+  },
+  en: {
+    heroTitle: "Find your new project.",
+    heroSub: "Explore the projects and pick your three favorites.",
+    roleTitle: "I am …",
+    studentLabel: "Student",
+    teacherLabel: "Teacher",
+    catalogTitle: "Find your project",
+    proposalTitle: "Suggest a project idea",
+    wishesTitle: "Your project choices",
+    submitBtn: "Submit choices →",
+    savedTitle: "Your choices have been saved!"
+  },
+  uk: {
+    heroTitle: "Знайди свій новий проєкт.",
+    heroSub: "Ознайомся з проєктами та обери три улюблені.",
+    roleTitle: "Я …",
+    studentLabel: "Учень / Учениця",
+    teacherLabel: "Вчитель",
+    catalogTitle: "Обери свій проєкт",
+    proposalTitle: "Запропонувати ідею проєкту",
+    wishesTitle: "Твої побажання",
+    submitBtn: "Надіслати вибір →",
+    savedTitle: "Твій вибір збережено!"
+  },
+  tr: {
+    heroTitle: "Yeni projeni bul.",
+    heroSub: "Projeleri keşfet ve en sevdiğin üç projeyi seç.",
+    roleTitle: "Ben …",
+    studentLabel: "Öğrenci",
+    teacherLabel: "Öğretmen",
+    catalogTitle: "Projeni bul",
+    proposalTitle: "Proje fikri öner",
+    wishesTitle: "Proje tercihlerin",
+    submitBtn: "Tercihleri gönder →",
+    savedTitle: "Tercihlerin kaydedildi!"
+  },
+  ar: {
+    heroTitle: "اكتشف مشروعك الجديد.",
+    heroSub: "تصفح المشاريع واختر مشاريعك الثلاثة المفضلة.",
+    roleTitle: "أنا …",
+    studentLabel: "طالب / طالبة",
+    teacherLabel: "معلم / معلمة",
+    catalogTitle: "اختر مشروعك",
+    proposalTitle: "اقترح فكرة مشروع",
+    wishesTitle: "رغباتك في المشاريع",
+    submitBtn: "إرسال الاختيارات ←",
+    savedTitle: "تم حفظ اختياراتك بنجاح!"
+  }
+};
+
+function applyLanguage(lang) {
+  const dict = UI_TRANSLATIONS[lang] || UI_TRANSLATIONS.de;
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  const setTxt = (sel, txt) => { const el = document.querySelector(sel); if (el) el.textContent = txt; };
+  setTxt(".hero-copy h1", dict.heroTitle);
+  setTxt(".hero-copy > p:first-of-type", dict.heroSub);
+  setTxt("#roleTitle", dict.roleTitle);
+  setTxt('[data-role-choice="student"] strong', dict.studentLabel);
+  setTxt('[data-role-choice="teacher"] strong', dict.teacherLabel);
+  setTxt(".catalog-heading h2", dict.catalogTitle);
+  setTxt("#projectProposalForm h3", dict.proposalTitle);
+  setTxt("#registrationForm .panel-heading h2", dict.wishesTitle);
+  setTxt("#submitPreferences", dict.submitBtn);
+  setTxt("#submissionConfirmation h1", dict.savedTitle);
+  localStorage.setItem("gts_lang", lang);
+}
+
+const langSelect = document.getElementById("languageSelect");
+if (langSelect) {
+  const savedLang = localStorage.getItem("gts_lang") || "de";
+  langSelect.value = savedLang;
+  applyLanguage(savedLang);
+  langSelect.addEventListener("change", (e) => applyLanguage(e.target.value));
+}
+
